@@ -4,7 +4,7 @@ import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, suppl
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
 import { terminals } from './sailings.js';
-import { showSailings } from './sailings-view.js';
+import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
 
 const byId = (id) => document.getElementById(id);
 const fleetList = byId('fleet-list');
@@ -44,6 +44,9 @@ const compactLayout = matchMedia('(max-width: 710px), (max-width: 950px) and (ma
 const sidePlanner = matchMedia('(min-width: 640px) and (max-width: 950px) and (max-height: 500px)');
 const minute = 60_000;
 const mapTerminalNames = { CMX: 'Little River', PWR: 'Westview' };
+const mapTerminalCodes = new Map(Object.entries(terminals).map(([code, name]) => [mapTerminalNames[code] ?? name, code]));
+const terminalPointLayers = ['terminal-points', 'planned-terminal-points'];
+const terminalLayers = [...terminalPointLayers, 'terminal-labels', 'planned-terminal-labels'];
 const regions = {
   salish: salishMapBounds,
   coast: [[-132.60, 48.26], [-122.42, 54.63]],
@@ -86,6 +89,7 @@ const supplementalReports = new Map();
 const emptyFeatures = { type: 'FeatureCollection', features: [] };
 let map;
 let mapAttribution;
+let terminalPopup;
 let geography;
 let mapReady = false;
 let activeBasemap = 'standard';
@@ -325,6 +329,100 @@ function updateVesselMarkerScale() {
   map.getCanvasContainer().style.setProperty('--vessel-marker-scale', String(scale));
 }
 
+function closestTerminal(features, point, maxDistance = Infinity) {
+  let closest;
+  for (const feature of features) {
+    const distance = map.project(feature.geometry.coordinates).dist(point);
+    if (distance < maxDistance) {
+      maxDistance = distance;
+      closest = feature;
+    }
+  }
+  return closest;
+}
+
+function terminalAt(point) {
+  if (!mapReady) return;
+  const hits = map.queryRenderedFeatures(point, { layers: terminalLayers });
+  if (hits.length) {
+    const dots = hits.filter(({ layer }) => terminalPointLayers.includes(layer.id));
+    return closestTerminal(dots.length ? dots : hits, point);
+  }
+
+  const radius = 14;
+  const box = [[point.x - radius, point.y - radius], [point.x + radius, point.y + radius]];
+  const nearby = map.queryRenderedFeatures(box, { layers: terminalPointLayers });
+  return closestTerminal(nearby, point, radius);
+}
+
+function openTerminalPopup(popup) {
+  terminalPopup?.remove();
+  terminalPopup = popup;
+  popup.once('close', () => { terminalPopup = null; });
+  popup.addTo(map);
+}
+
+function activateTerminal(terminal) {
+  const name = terminal.properties.name;
+  const port = mapTerminalCodes.get(name);
+  if (port) {
+    chooseMapPort(port);
+    if (!plannedCrossing) cameraFocus = null;
+    return;
+  }
+  openTerminalPopup(new maplibregl.Popup({ offset: 6, closeButton: false })
+    .setLngLat(terminal.geometry.coordinates)
+    .setText(name + ' ferry terminal'));
+}
+
+function openTerminalChoices(terminal, vessel, point, trigger) {
+  const name = terminal.properties.name;
+  const side = mapPortAction(mapTerminalCodes.get(name));
+  const content = document.createElement('div');
+  content.className = 'terminal-choice-actions';
+  content.setAttribute('role', 'group');
+  content.setAttribute('aria-label', 'Choose a map item');
+
+  const view = mapContainer.getBoundingClientRect();
+  const card = planner.getBoundingClientRect();
+  const besideCard = sidePlanner.matches && point.x >= card.right - view.left;
+  const overlay = besideCard ? masthead.getBoundingClientRect() : card;
+  const top = Math.max(view.top, compactLayout.matches ? overlay.bottom : 0) - view.top;
+  const attribution = mapAttribution?.getBoundingClientRect();
+  const bottom = Math.min(window.innerHeight, attribution?.height ? attribution.top : view.bottom) - view.top;
+  const left = besideCard ? card.right - view.left : 0;
+  const maxWidth = Math.min(220, view.width - left - 16);
+  const vertical = point.y < (top + bottom) / 2 ? 'top' : 'bottom';
+  const horizontal = point.x < left + maxWidth / 2 + 8 ? '-left' : point.x > view.width - maxWidth / 2 - 8 ? '-right' : '';
+  const popup = new maplibregl.Popup({
+    anchor: vertical + horizontal, className: 'terminal-choice-popup',
+    maxWidth: maxWidth + 'px', offset: 10, closeButton: false, closeOnMove: true,
+  }).setLngLat(map.unproject(point));
+
+  for (const [label, action] of [
+    [side ? `Sail ${side} ${name}` : `View ${name} terminal`, () => activateTerminal(terminal)],
+    ['View ' + vessel.name, () => selectVessel(vessel.id, false)],
+  ]) {
+    const button = document.createElement('button');
+    button.className = 'map-button';
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      popup.remove();
+      trigger.focus({ preventScroll: true });
+      action();
+    });
+    content.append(button);
+  }
+  content.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    popup.remove();
+    trigger.focus({ preventScroll: true });
+  });
+  openTerminalPopup(popup.setDOMContent(content));
+}
+
 function positionMarker(vessel, position, status) {
   let item = markers.get(vessel.id);
   if (!item) {
@@ -339,6 +437,14 @@ function positionMarker(vessel, position, status) {
     element.append(symbol);
     element.addEventListener('click', (event) => {
       event.stopPropagation();
+      const view = mapContainer.getBoundingClientRect();
+      const point = new maplibregl.Point(event.clientX - view.left, event.clientY - view.top);
+      const terminal = event.detail > 0 && terminalAt(point);
+      if (terminal) {
+        openTerminalChoices(terminal, vessel, point, element);
+        return;
+      }
+      terminalPopup?.remove();
       selectVessel(vessel.id, false);
     });
     const marker = new maplibregl.Marker({ element, rotationAlignment: 'map' });
@@ -451,6 +557,7 @@ function fitRegion(animated = false) {
 function findPlannedCrossing() {
   if (!geography || !tripPorts) return null;
   const { from, to } = tripPorts;
+  if (!from || !to) return null;
   const route = geography.routes.features.find(({ properties }) =>
     (properties.from === from && properties.to === to) || (properties.from === to && properties.to === from));
   if (!route) return null;
@@ -504,16 +611,18 @@ function updateSailingMap({ from, to, summary }) {
   sailingSummary.hidden = !summary;
   const [origin, destination] = [from, to].map((port) => mapTerminalNames[port] ?? terminals[port]);
   if (origin !== tripPorts?.from || destination !== tripPorts?.to) {
+    terminalPopup?.remove();
     tripPorts = { from: origin, to: destination };
     plannedCrossing = findPlannedCrossing();
     const crossing = byId('map-crossing');
     crossing.textContent = from && to ? `${terminals[from]} → ${terminals[to]}` : '';
     crossing.hidden = !from || !to;
     updateCrossingLayers();
-    if (compactLayout.matches) {
-      cameraFocus = plannedCrossing ? 'crossing' : 'region';
+    if (plannedCrossing && compactLayout.matches) {
+      cameraFocus = 'crossing';
       updateMapLayout();
     } else if (plannedCrossing) fitPlannedCrossing();
+    else if (cameraFocus === 'crossing') cameraFocus = null;
   }
 }
 
@@ -724,14 +833,9 @@ function initMap() {
   });
   map.on('style.load', addMarineLayers);
   watchBasemap();
-  const terminalLayers = ['terminal-points', 'planned-terminal-points'];
-  map.on('click', terminalLayers, (event) => {
-    const terminal = event.features?.[0];
-    if (!terminal) return;
-    new maplibregl.Popup({ offset: 6, closeButton: false })
-      .setLngLat(terminal.geometry.coordinates)
-      .setText(terminal.properties.name + ' ferry terminal')
-      .addTo(map);
+  map.on('click', ({ point }) => {
+    const terminal = terminalAt(point);
+    if (terminal) activateTerminal(terminal);
   });
   map.on('mouseenter', terminalLayers, () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', terminalLayers, () => { map.getCanvas().style.cursor = ''; });
@@ -1155,6 +1259,9 @@ byId('routes-toggle').addEventListener('click', (event) => {
   setRoutesVisibility();
 });
 byId('dismiss-vessel').addEventListener('click', () => selectVessel(null, false));
+document.addEventListener('pointerdown', (event) => {
+  if (terminalPopup && !terminalPopup.getElement().contains(event.target)) terminalPopup.remove();
+});
 window.addEventListener('resize', queueRender);
 
 function setOffline(offline) {

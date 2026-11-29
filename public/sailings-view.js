@@ -250,7 +250,7 @@ function render() {
   if (chosen && chosen.effectiveArrival !== chosen.arrival) {
     timingUpdates.push(`${arrivalLabel(chosen)} ${timeWithDay(chosen.effectiveArrival, date)}`);
   }
-  updateMap({ from: route?.from, to: route?.to, summary: timingUpdates.join(' · ') });
+  updateMap({ from: fromInput.value, to: toInput.value, summary: timingUpdates.join(' · ') });
   byId('trip-sailing-step').hidden = !route;
   byId('trip-service').hidden = !route;
   byId('trip-records').hidden = !route;
@@ -356,6 +356,25 @@ export function showSailings(onMapChange) {
 function editPlan() {
   preferredDeparture = null;
   render();
+}
+
+export function mapPortAction(port) {
+  if (!Object.hasOwn(terminals, port)) return null;
+  return !toInput.value && directions[fromInput.value + port] ? 'to' : 'from';
+}
+
+export function chooseMapPort(port) {
+  const side = mapPortAction(port);
+  if (!side || fromInput.value === port) return;
+  if (side === 'to') {
+    toInput.value = port;
+  } else {
+    const destination = fromInput.value ? '' : toInput.value;
+    routeAnchor = 'from';
+    setPortOptions('from', allPorts, port);
+    setConnectedPorts(destination);
+  }
+  editPlan();
 }
 
 pills.addEventListener('click', (event) => {
