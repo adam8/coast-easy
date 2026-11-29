@@ -83,6 +83,7 @@ const state = {
 const markers = new Map();
 const emptyFeatures = { type: 'FeatureCollection', features: [] };
 let map;
+let mapAttribution;
 let geography;
 let mapReady = false;
 let activeBasemap = 'standard';
@@ -413,11 +414,12 @@ function compactMapPadding() {
   const view = mapContainer.getBoundingClientRect();
   const card = planner.getBoundingClientRect();
   const topOverlay = sidePlanner.matches ? masthead.getBoundingClientRect() : card;
-  const attribution = mapContainer.querySelector('.maplibregl-ctrl-attrib');
-  const attributionTop = attribution?.getBoundingClientRect().top ?? view.bottom;
-  const bottom = Math.min(Math.max(24, view.bottom - attributionTop + 10), view.height * .32);
+  const attribution = mapAttribution?.getBoundingClientRect();
+  const attributionTop = attribution?.height ? attribution.top : view.bottom;
+  const clearance = 20;
+  const bottom = Math.min(Math.max(clearance, view.bottom - attributionTop + clearance), view.height * .32);
   return {
-    top: Math.max(16, Math.min(topOverlay.bottom - view.top + 20, view.height - bottom - 48)),
+    top: Math.max(16, Math.min(topOverlay.bottom - view.top + clearance, view.height - bottom - 48)),
     right: 54,
     bottom,
     left: sidePlanner.matches ? card.right - view.left + 54 : 54,
@@ -698,6 +700,8 @@ function initMap() {
     return;
   }
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  mapAttribution = mapContainer.querySelector('.maplibregl-ctrl-attrib');
+  if (mapAttribution) mapLayoutObserver.observe(mapAttribution);
   map.on('zoom', updateVesselMarkerScale);
   fitMap();
   updateVesselMarkerScale();
