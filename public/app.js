@@ -1,5 +1,6 @@
 import { createReplay } from './demo.js';
 import { icon } from './icons.js';
+import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, supplementalPosition } from './open-waters.js';
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
 import { terminals } from './sailings.js';
@@ -81,6 +82,7 @@ const state = {
   paused: false,
 };
 const markers = new Map();
+const supplementalReports = new Map();
 const emptyFeatures = { type: 'FeatureCollection', features: [] };
 let map;
 let mapAttribution;
@@ -94,6 +96,7 @@ let savingSalish = false;
 let mapLoadTimer;
 let tileErrors = 0;
 let eventStream;
+let supplementalStream;
 let useLiveWebSocket = false;
 let heartbeatTimer;
 let saveTimer;
@@ -144,6 +147,14 @@ function statusFor(position) {
   return position.speed > 1 ? 'underway' : 'still';
 }
 
+function reportFor(id) {
+  const primary = state.reports.get(id);
+  const supplemental = supplementalReports.get(id);
+  if (!supplemental || state.now - supplemental.position.time > supplementalMaxAge) return primary;
+  if (!primary || (statusFor(primary.position) === 'stale' && supplemental.position.time > primary.position.time)) return supplemental;
+  return primary;
+}
+
 function statusLabel(status) {
   return { waiting: 'Awaiting report', reporting: 'Reporting', underway: 'Underway', still: 'Still', stale: 'Last seen' }[status];
 }
@@ -165,7 +176,7 @@ function direction(course) {
 
 function renderFleet() {
   const vessels = state.fleet.map((vessel) => {
-    const report = state.reports.get(vessel.id);
+    const report = reportFor(vessel.id);
     return { ...vessel, report, status: statusFor(report?.position) };
   });
   const tracked = vessels.filter(({ status }) => ['underway', 'still', 'reporting'].includes(status)).length;
@@ -240,7 +251,7 @@ function renderFeed() {
   } else if (state.offline || state.feed !== 'connected') {
     byId('fleet-source').textContent = state.reports.size ? 'Showing last known AIS positions' : 'Waiting for an AIS connection';
   } else {
-    byId('fleet-source').textContent = 'Vessel positions via AIS Stream';
+    byId('fleet-source').textContent = 'Vessel positions via AIS Stream and Open Waters AIS';
   }
 }
 
@@ -286,12 +297,13 @@ function renderDetails() {
   const card = byId('vessel-card');
   card.hidden = !vessel;
   if (!vessel) return;
-  const report = state.reports.get(vessel.id);
+  const report = reportFor(vessel.id);
   const position = report?.position;
   byId('vessel-name').textContent = vessel.name;
-  byId('vessel-route').textContent = report?.route
+  const routeLabel = report?.route
     ? 'Route ' + report.route.number + ' · ' + report.route.name
     : (vessel.mmsi ? 'MMSI ' + vessel.mmsi : 'BC Ferries roster');
+  byId('vessel-route').textContent = report?.supplemental ? routeLabel + ' · Open Waters AIS' : routeLabel;
   byId('vessel-speed').textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
   byId('vessel-course').textContent = direction(position?.course ?? position?.heading);
   byId('vessel-seen').textContent = position ? elapsedLabel(position.time) : 'Awaiting';
@@ -345,7 +357,7 @@ function positionMarker(vessel, position, status) {
 function wakeFeatures() {
   const features = [];
   for (const vessel of state.fleet) {
-    const report = state.reports.get(vessel.id);
+    const report = reportFor(vessel.id);
     if (!report?.trail || !filteredMarkers(vessel, report)) continue;
     if (statusFor(report.position) === 'still') continue;
     const end = report.position.time;
@@ -368,7 +380,7 @@ function wakeFeatures() {
 function renderMap() {
   if (!mapReady) return;
   for (const vessel of state.fleet) {
-    const report = state.reports.get(vessel.id);
+    const report = reportFor(vessel.id);
     if (report?.position && filteredMarkers(vessel, report)) {
       positionMarker(vessel, report.position, statusFor(report.position));
     } else {
@@ -396,7 +408,7 @@ function queueRender() {
 
 function selectVessel(id, moveMap) {
   state.selected = id;
-  const pos = state.reports.get(id)?.position;
+  const pos = reportFor(id)?.position;
   if (moveMap && mapReady && pos) {
     cameraFocus = null;
     const padding = compactLayout.matches ? compactMapPadding() : null;
@@ -690,7 +702,7 @@ function initMap() {
     map = new maplibregl.Map({
       container: 'map', style: state.offline ? coastStyle() : '/basemap.json',
       center: [-123.78, 49.2], zoom: 7.6, minZoom: 4, maxZoom: 16,
-      attributionControl: { compact: false },
+      attributionControl: { compact: false, customAttribution: state.mode === 'live' ? supplementalAttribution : undefined },
       dragRotate: false, pitchWithRotate: false,
       cooperativeGestures: !compactLayout.matches,
     });
@@ -840,9 +852,36 @@ function connectLive() {
   });
 }
 
+function syncSupplementalFeed() {
+  const url = state.offline || document.hidden ? null : supplementalFeedUrl(state.fleet, state.reports);
+  if (url && supplementalStream?.url === url && supplementalStream.readyState !== EventSource.CLOSED) return;
+  supplementalStream?.close();
+  supplementalStream = null;
+  if (!url) return;
+
+  const events = new EventSource(url);
+  supplementalStream = events;
+  events.addEventListener('message', ({ data }) => {
+    if (supplementalStream !== events) return;
+    let event;
+    try { event = JSON.parse(data); } catch { return; }
+    const vessel = state.fleet.find(({ mmsi }) => mmsi === event?.mmsi);
+    if (!vessel) return;
+    const now = Date.now();
+    const position = supplementalPosition(event, now);
+    if (!position || supplementalReports.get(vessel.id)?.position.time >= position.time) return;
+    state.now = now;
+    supplementalReports.set(vessel.id, { id: vessel.id, position, trail: [], supplemental: true });
+    queueRender();
+  });
+}
+
 function startLive() {
   saveReports(state.reports);
   connectLive();
+  syncSupplementalFeed();
+  setInterval(syncSupplementalFeed, 60_000);
+  document.addEventListener('visibilitychange', syncSupplementalFeed);
   setInterval(() => {
     state.now = Date.now();
     queueRender();
@@ -1124,6 +1163,7 @@ function setOffline(offline) {
   if (state.mode === 'live') {
     markFeedInterrupted();
     connectLive();
+    syncSupplementalFeed();
   } else {
     renderFeed();
   }
