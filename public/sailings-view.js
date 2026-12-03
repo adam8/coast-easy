@@ -19,9 +19,12 @@ const conditionsIndex = drawerConditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
+  BOW: 'Snug Cove (Bowen Island)',
   NAN: 'Departure Bay (Nanaimo)',
   DUK: 'Duke Point (Nanaimo)',
   ERL: 'Earls Cove (Sunshine Coast)',
+  FUL: 'Fulford Harbour (Salt Spring Island)',
+  GAB: 'Descanso Bay (Gabriola Island)',
   HSB: 'Horseshoe Bay (Vancouver)',
   LNG: 'Langdale (Sunshine Coast)',
   CMX: 'Little River (Comox)',
@@ -29,6 +32,7 @@ const portLabels = {
   SWB: 'Swartz Bay (Victoria)',
   TSA: 'Tsawwassen (Vancouver)',
   PWR: 'Westview (Powell River)',
+  TEX: 'Blubber Bay (Texada Island)',
 };
 let schedule;
 let scheduleRequest;

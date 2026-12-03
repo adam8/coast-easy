@@ -12,14 +12,19 @@ from zipfile import ZipFile
 SOURCE = "https://data.trilliumtransit.com/gtfs/bcferries-bc-ca/bcferries-bc-ca.zip"
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 TERMINALS = {
+    "Bowen Island (Snug Cove)": "BOW",
     "Comox (Little River)": "CMX",
     "Departure Bay (Nanaimo)": "NAN",
     "Duke Point (Nanaimo)": "DUK",
     "Earls Cove (Sechelt)": "ERL",
+    "Fulford Harbour (Salt Spring Island)": "FUL",
+    "Gabriola Island": "GAB",
     "Horseshoe Bay (Vancouver)": "HSB",
     "Langdale (Sunshine Coast)": "LNG",
+    "Nanaimo Harbour": "NAH",
     "Powell River (Westview)": "PWR",
     "Saltery Bay (Powell River)": "SLT",
+    "Texada Island (Blubber Bay)": "TEX",
     "Vancouver (Tsawwassen)": "TSA",
     "Victoria (Swartz Bay) Berth 2": "SWB",
 }
@@ -30,6 +35,10 @@ CROSSINGS = (
     ("HSB", "LNG", ("Horseshoe Bay", "Langdale")),
     ("CMX", "PWR", ("Little River", "Westview")),
     ("SLT", "ERL", ("Earls Cove", "Saltery Bay")),
+    ("HSB", "BOW", ("Horseshoe Bay", "Snug Cove")),
+    ("PWR", "TEX", ("Westview", "Blubber Bay")),
+    ("NAH", "GAB", ("Nanaimo Harbour", "Descanso Bay")),
+    ("SWB", "FUL", ("Swartz Bay", "Fulford Harbour")),
 )
 
 

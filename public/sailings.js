@@ -1,14 +1,19 @@
 const capacityConditionsUrl = 'https://bcferriesapi.ca/v2/capacity/';
 const nonCapacityConditionsUrl = 'https://bcferriesapi.ca/v2/noncapacity/';
 export const terminals = {
+  BOW: 'Snug Cove',
   CMX: 'Comox (Little River)',
   NAN: 'Departure Bay',
+  NAH: 'Nanaimo Harbour',
   DUK: 'Duke Point',
   ERL: 'Earls Cove',
+  FUL: 'Fulford Harbour',
+  GAB: 'Descanso Bay',
   HSB: 'Horseshoe Bay',
   LNG: 'Langdale',
   PWR: 'Powell River (Westview)',
   SLT: 'Saltery Bay',
+  TEX: 'Blubber Bay',
   TSA: 'Tsawwassen',
   SWB: 'Swartz Bay',
 };
@@ -19,6 +24,10 @@ const routes = [
   ['HSB', 'LNG', 40],
   ['CMX', 'PWR', 90],
   ['SLT', 'ERL', 50],
+  ['HSB', 'BOW', 20],
+  ['PWR', 'TEX', 40],
+  ['NAH', 'GAB', 25],
+  ['SWB', 'FUL', 35],
 ];
 export const directions = Object.fromEntries(routes.flatMap(([a, b, duration]) =>
   [[a, b], [b, a]].map(([from, to]) => [from + to, {
@@ -102,7 +111,7 @@ export function decodeConditions(payload, { requireSailingTimestamp = false } = 
       });
     }
   }
-  if (!Object.keys(routes).length) throw new Error('No reports for the major routes');
+  if (!Object.keys(routes).length) throw new Error('No reports for the supported routes');
   return { routes, reports };
 }
 
