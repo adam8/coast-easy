@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import worker from '../cloudflare/history-worker.mjs';
+import { historicPosition, historicSailings } from '../cloudflare/history-sources.mjs';
+import { pruneHistory, writePositions, writeSailings } from '../cloudflare/history-store.mjs';
+import { decodeConditions } from '../public/sailings.js';
+
+const now = Date.parse('2026-12-03T08:05:00Z');
+const minute = 60_000;
+const vessel = { id: 'ORCA', mmsi: 316030627 };
+const vessels = new Map([[vessel.mmsi, vessel]]);
+const event = {
+  type: 'event', msg_type: 'PositionReport', mmsi: vessel.mmsi,
+  time: '2026-12-03T00:04:52-08:00', license: 'CC0-1.0', source: 'udp:volunteer', synthesized: false,
+  lat: 49.8, lon: -124.9,
+  message: { Valid: true, Latitude: 49.77, Longitude: -124.73, Sog: 16, Cog: 245.2, TrueHeading: 511 },
+};
+const position = historicPosition(event, vessels, now);
+const conditionsFixture = {
+  routes: [{
+    routeCode: 'PWRCMX', dataStatus: 'available', observedAt: '2026-12-03T08:04:55Z',
+    sailings: [{
+      serviceDate: '2026-12-02', arrivalDate: '2026-12-03', scheduledTime: '11:15 PM',
+      actualDepartureTime: '11:22 PM', estimatedDepartureTime: '11:20 PM',
+      estimatedArrivalTime: '12:52 AM', actualArrivalTime: '12:54 AM',
+      vesselName: 'Salish Orca', status: 'arrived', statusObservedAt: '2026-12-03T08:04:00Z',
+    }],
+  }],
+};
+
+function database(t) {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0001_history.sql', import.meta.url), 'utf8'));
+  const db = {
+    prepare(sql) {
+      return { bind: (...values) => ({ run: () => ({ meta: sqlite.prepare(sql).run(...values) }) }) };
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => statement.run());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+  return { sqlite, db };
+}
+
+test('archive actual licensed fixes with their original offset timestamp and raw coordinates', () => {
+  assert.equal(position.time, Date.parse('2026-12-03T08:04:52Z'));
+  assert.equal(position.lat, event.message.Latitude);
+  assert.equal(position.heading, null);
+  assert.equal(position.source, 'open-waters:udp:volunteer');
+});
+
+test('reject stale, future, simulated, unauthorized and positionless reports', () => {
+  for (const overrides of [
+    { time: '2026-12-03T08:02:59Z' }, { time: '2026-12-03T08:05:01Z' },
+    { time: '2026-12-03T08:04:52' }, { time: 'invalid' }, { time: null },
+    { synthesized: true }, { synthesized: undefined }, { license: 'aishub-terms' },
+    { source: 'aishub' }, { source: 'aisstream' }, { mmsi: 999999999 },
+    { msg_type: 'StaticDataReport' }, { message: { Valid: true } },
+    { message: { ...event.message, Valid: false } },
+  ]) assert.equal(historicPosition({ ...event, ...overrides }, vessels, now), null, JSON.stringify(overrides));
+});
+
+test('positions deduplicate by vessel and UTC minute and keep valid out-of-order buckets', async (t) => {
+  const { db, sqlite } = database(t);
+  assert.equal(await writePositions(db, [position]), 1);
+  assert.equal(await writePositions(db, [position, { ...position, time: position.time - 1 }]), 0);
+  assert.equal(await writePositions(db, [{ ...position, time: position.time - minute }]), 1);
+  assert.equal(await writePositions(db, [{ ...position, id: 'retired' }]), 1);
+  const rows = sqlite.prepare('SELECT observed_at_ms FROM vessel_positions WHERE vessel_id=? AND observed_minute BETWEEN ? AND ? ORDER BY observed_at_ms').all('ORCA', now / minute - 2, now / minute);
+  assert.deepEqual(rows.map((row) => row.observed_at_ms), [position.time - minute, position.time]);
+  assert.equal(await pruneHistory(db, now), 3);
+});
+
+test('sailing times convert Pacific dates through midnight to UTC and require real fresh timestamps', () => {
+  const read = (fixture = conditionsFixture) => historicSailings(decodeConditions(fixture, { requireSailingTimestamp: true }), now);
+  const [row] = read();
+  assert.equal(row.observedAt, Date.parse('2026-12-03T08:04:00Z'));
+  assert.equal(row.scheduled, Date.parse('2026-12-03T06:15:00Z'));
+  assert.equal(row.actual, Date.parse('2026-12-03T06:22:00Z'));
+  assert.equal(row.estimatedArrival, Date.parse('2026-12-03T07:52:00Z'));
+  assert.equal(row.actualArrival, Date.parse('2026-12-03T07:54:00Z'));
+  for (const value of [undefined, '2026-12-03T07:54:59Z', '2026-12-03T08:04:00', '2026-12-03T08:05:01Z']) {
+    const altered = structuredClone(conditionsFixture);
+    altered.routes[0].sailings[0].statusObservedAt = value;
+    assert.deepEqual(read(altered), []);
+  }
+  assert.deepEqual(read({ ...conditionsFixture, meta: { stale: true } }), []);
+});
+
+test('sailing history stores changed reports and rejects repeats and older updates', async (t) => {
+  const { db, sqlite } = database(t);
+  const [row] = historicSailings(decodeConditions(conditionsFixture), now);
+  assert.equal(await writeSailings(db, [row]), 1);
+  assert.equal(await writeSailings(db, [row, { ...row, observedAt: row.observedAt + 1 }]), 0);
+  assert.equal(await writeSailings(db, [{ ...row, observedAt: row.observedAt + 2, status: 'delayed' }]), 1);
+  assert.equal(await writeSailings(db, [{ ...row, observedAt: row.observedAt + 1, status: 'cancelled' }]), 0);
+  assert.equal(sqlite.prepare('SELECT count(*) AS total FROM sailing_observations').get().total, 2);
+  assert.equal(await pruneHistory(db, now), 2);
+});
+
+test('scheduled handler writes both datasets without HTTP requests from a visitor', async (t) => {
+  const { db, sqlite } = database(t);
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('openwaters.io')) {
+      const mmsis = url.searchParams.get('mmsi').split(',');
+      const events = [{ type: 'welcome' }, ...(mmsis.includes(String(vessel.mmsi)) ? [event] : [])];
+      return new Response(events.map((value) => 'data: ' + JSON.stringify(value) + '\n\n').join(''), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }
+    if (String(url).includes('/noncapacity/')) {
+      return Response.json({ routes: conditionsFixture.routes.map(({ routeCode, ...route }) => ({ routeCode, currentConditions: route })) });
+    }
+    return Response.json(conditionsFixture);
+  });
+  const config = JSON.parse(readFileSync(new URL('../wrangler.history.jsonc', import.meta.url), 'utf8'));
+  assert.deepEqual(config.triggers.crons, ['*/5 * * * *']);
+  const env = { HISTORY: db, ...config.vars };
+  await worker.scheduled({ scheduledTime: now }, env);
+  await worker.scheduled({ scheduledTime: now }, env);
+  const health = sqlite.prepare('SELECT collector, observations_written FROM collection_health ORDER BY collector').all();
+  assert.deepEqual(health.map((row) => [row.collector, row.observations_written]), [['positions', 1], ['sailings', 1]]);
+  assert.equal(worker.fetch().status, 404);
+});
+
+test('scheduled failures are recorded and sailing collection can be disabled', async (t) => {
+  const { db, sqlite } = database(t);
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url.hostname, 'ais.openwaters.io');
+    requests++;
+    return new Response(null, { status: 429 });
+  });
+  const env = { HISTORY: db, HISTORY_SAILINGS_AUTHORIZED: 'false' };
+  await assert.rejects(worker.scheduled({ scheduledTime: now }, env), /collection failed/);
+  assert.equal(requests, 4);
+  const runs = sqlite.prepare('SELECT collector, status, error FROM collection_runs ORDER BY collector').all();
+  assert.deepEqual(runs.map((run) => run.status), ['failed', 'disabled']);
+  assert.match(runs[0].error, /HTTP 429/);
+});

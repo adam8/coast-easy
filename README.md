@@ -36,3 +36,82 @@ The included archive is an extract of the November 20, 2026 Protomaps basemap. I
 pmtiles extract https://build.protomaps.com/20261120.pmtiles public/maps/salish-sea-20261120.pmtiles \
   --bbox=-125.05,48.36,-122.50,49.95 --maxzoom=12
 ```
+
+## Historical collection
+
+`coast-easy-history` is a separate, scheduled-only Cloudflare Worker. It writes to the private `coast-easy-history` D1 database. The existing web Worker, AIS Durable Object, browser fallback, offline cache and local Node collector keep their current roles. Closing the site or losing every browser connection has no effect on the history cron.
+
+- Every five minutes the Worker samples short Open Waters AIS streams with a snapshot request. It uses anonymous groups of up to 10 roster MMSIs and opens one group at a time for up to five seconds. This uses source-specific position packets and avoids running a second permanent socket or paying to keep a Durable Object active. Each sample keeps the latest eligible fix it receives for a vessel. D1 keeps the first accepted fix in each vessel's UTC minute. Late fixes in empty minutes can be stored within a two-minute freshness window. Unobserved minutes stay empty.
+- On the same five-minute tick, the sailing job polls the two existing community Conditions API feeds using the shared decoder. It requires a fresh timestamp on both the route and the individual sailing. It stores observed changes to each direction and scheduled departure, including estimated times, actual times when published, vessel and status. Equal or older timestamps than the latest stored observation are ignored. Published actual times later than their observation are discarded. A repeat with identical fields does not create another row. The current route set is the planner's six crossings, and the provider may omit arrival or status observations.
+- All stored times are UTC Unix milliseconds except the position bucket, which is the UTC Unix minute. Scheduled, actual and estimated sailing clocks are converted from the planner's BC Pacific time convention (UTC−07:00). The provider's original observation time is separate from the scheduled run time. The position primary key covers per-vessel minute ranges. Multiple vessels can share a single playback timeline by querying their keys together and ordering by `observed_at_ms`.
+- Each job records its scheduled and finished times, status, received, eligible and written counts, and any error. A successful poll can have zero observations. `last_write_at_ms` in `collection_health` distinguishes actual writes from successful empty polls. `partial` reports a failed upstream batch with other results still committed. The retention job reports the total rows removed in `received_count`.
+- Hourly cleanup expires positions by observation minute, sailing observations by observation time, and logs by scheduled time. `HISTORY_RETENTION_DAYS` defaults to 30. Each cleanup removes up to 3,000 expired rows per table. A large reduction in retention takes multiple runs. A completely missed poll leaves a gap. The collector does not backfill or interpolate.
+
+### Data permissions
+
+The position archive accepts only real Open Waters receiver packets marked `CC0-1.0` from volunteer UDP or authenticated stations. It credits the provider in the source ID and stores normalized fixes rather than raw messages. Open Waters licenses its combined volunteer database under ODbL. Keep this archive private initially. For public playback or export, carry Open Waters attribution and comply with ODbL where it applies, including share-alike for publicly used adapted databases. Confirm a suitable hosted plan with Open Waters for commercial use. [Open Waters source policy](https://openwaters.io/ais/#license) · [Open Waters API](https://openwaters.io/api/ais/)
+
+AISHub permits attributed map display and restricts redistribution of raw positions and tracks. It is excluded from D1. AIS Stream remains a live source in the existing app. Its published docs announce a December 31, 2026 shutdown, and no grant for historical storage or redistribution was found. Its packets, including copies re-served by Open Waters, are excluded. [AISHub terms](https://www.aishub.net/terms) · [AIS Stream documentation](https://aisstream.io/documentation/) · [AIS Stream licensing discussion](https://github.com/aisstream/issues/issues/290)
+
+The project configuration enables collection of normalized sailing observations for this private archive. Set `HISTORY_SAILINGS_AUTHORIZED` to `false` to pause it. The community Conditions API repository's MIT license covers its code. Its public documentation does not specify archival or redistribution terms for the upstream sailing data. Confirm reuse terms before publishing any historical Conditions data. [Conditions API and code license](https://github.com/samuel-pratt/bc-ferries-api)
+
+### Deploy on Cloudflare
+
+Use a Wrangler login or token with Workers and D1 access. The history config's all-zero ID is for local use. Keep the real database ID in the ignored deployment config, or set it in a separate CI configuration for this Worker.
+
+```sh
+npx wrangler d1 create coast-easy-history --update-config=false
+cp wrangler.history.jsonc wrangler.history.local.jsonc
+# Replace database_id in wrangler.history.local.jsonc with the returned UUID.
+npx wrangler d1 migrations apply HISTORY --remote --config wrangler.history.local.jsonc
+npx wrangler deploy --config wrangler.history.local.jsonc
+```
+
+Set retention and polling cadence in the deployment config. The cron expression controls both collectors. If you already made a deployment copy, update its cron to `*/5 * * * *` and set `HISTORY_SAILINGS_AUTHORIZED` to `true` before redeploying. The database is bound as `HISTORY`. Apply migrations before deploying changes that depend on them. The Worker has no public route or history endpoint. Check its Cron Trigger and Recent Events in Cloudflare after deployment.
+
+### Verify with no browsers connected
+
+Close any Coast Easy tabs, wait for the next five-minute tick after the trigger starts, and run these against the archive. New `positions` and `sailings` runs confirm that both collectors ran. A newer `last_write` and new UTC rows confirm that eligible reports arrived. If there are successful polls with no writes, inspect the eligible counts. Repeated sailing conditions can produce successful runs with zero writes.
+
+```sh
+npx wrangler d1 execute HISTORY --remote --config wrangler.history.local.jsonc \
+  --command "SELECT collector, datetime(last_run_at_ms / 1000, 'unixepoch') AS last_run_utc, datetime(last_success_at_ms / 1000, 'unixepoch') AS last_success_utc, datetime(last_write_at_ms / 1000, 'unixepoch') AS last_write_utc, observations_written, runs_with_failures FROM collection_health"
+npx wrangler d1 execute HISTORY --remote --config wrangler.history.local.jsonc \
+  --command "SELECT datetime(scheduled_at_ms / 1000, 'unixepoch') AS run_utc, collector, status, received_count, eligible_count, written_count, error FROM collection_runs ORDER BY scheduled_at_ms DESC LIMIT 12"
+```
+
+For a future shared timeline, bind one millisecond start (inclusive) and end (exclusive) and their corresponding Unix minute bounds. For example, this queries two vessels over the previous hour and uses the primary key for the minute range.
+
+```sql
+SELECT vessel_id, observed_at_ms, latitude, longitude,
+       speed_knots, course_degrees, heading_degrees, source
+FROM vessel_positions
+WHERE vessel_id IN ('ORCA', 'ISKY')
+  AND observed_minute BETWEEN unixepoch('now', '-1 hour') / 60 AND unixepoch('now') / 60
+  AND observed_at_ms >= unixepoch('now', '-1 hour') * 1000
+  AND observed_at_ms < unixepoch('now') * 1000
+ORDER BY observed_at_ms, vessel_id;
+```
+
+### Local verification
+
+Run `npm test` for deterministic fixtures that exercise UTC conversion, source and stale-report filtering, D1-compatible SQLite deduplication, and both scheduled jobs without browser activity. `npm run dev` still starts the regular Node app. To exercise a real local D1 database and Wrangler scheduler, use two terminals.
+
+```sh
+npx wrangler d1 migrations apply HISTORY --local --config wrangler.history.jsonc
+npx wrangler dev --test-scheduled --config wrangler.history.jsonc --port 8788
+```
+
+```sh
+curl --fail 'http://127.0.0.1:8788/__scheduled?cron=*/5%20*%20*%20*%20*'
+npx wrangler d1 execute HISTORY --local --config wrangler.history.jsonc \
+  --command "SELECT * FROM collection_health"
+```
+
+This calls Open Waters and the community Conditions API. The fixture suite is the deterministic check when provider access is unavailable. Keep the same persistence directory for local migration, dev and querying.
+
+### Size and cost
+
+At 40 vessels and one fix per vessel every five minutes, the maximum is 11,520 position rows/day and 345,600 over 30 days, assuming one execution per tick. Budget roughly 20–40 MB for position rows and SQLite overhead at that volume. The sampling primary key also provides the playback index without a separate index write for each fix. Actual volume depends on licensed coverage and observed sailing changes.
+
+At full coverage, position insertions plus expiry account for about 23,040 row writes/day in steady state. D1 Free includes 100,000 rows written/day, 5 million rows read/day, and 500 MB per database, leaving room for sailing observations and job logs. Watch D1 row and size metrics and Workers Cron CPU metrics. Workers Free provides 10 ms CPU per cron invocation. The five-second network windows primarily use wall time, and the Worker uses at most four AIS requests and two conditions requests per tick with the current roster. Workers Paid starts at $5/month. Provider plans are separate. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)

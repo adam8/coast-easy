@@ -29,12 +29,14 @@ export const directions = Object.fromEntries(routes.flatMap(([a, b, duration]) =
 export const freshFor = 10 * 60_000;
 export const minutesPerDay = 1440;
 const minute = 60_000;
+const pacificOffset = 420;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric' });
 const weekdayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'long' });
 const timeFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
 
 // The major routes use British Columbia's year-round UTC−07:00 Pacific time.
-export const localNow = (now = Date.now()) => Math.floor(now / minute) - 420;
+export const localNow = (now = Date.now()) => Math.floor(now / minute) - pacificOffset;
+export const sailingTimeUtc = (stamp) => Number.isFinite(stamp) ? (stamp + pacificOffset) * minute : null;
 export const dateOf = (stamp) => new Date(stamp * minute).toISOString().slice(0, 10);
 export const shortDate = (stamp) => dayFormat.format(stamp * minute);
 export const weekdayName = (stamp) => weekdayFormat.format(stamp * minute);
@@ -65,19 +67,20 @@ function reportedTime(value, date, near) {
   return stamp + Math.round((near - stamp) / minutesPerDay) * minutesPerDay;
 }
 
-function observation(value) {
+function observation(value, requireOffset = false) {
+  if (requireOffset && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value ?? '')) return null;
   const time = Date.parse(value ?? '');
   return Number.isFinite(time) ? time : null;
 }
 
-export function decodeConditions(payload) {
+export function decodeConditions(payload, { requireSailingTimestamp = false } = {}) {
   if (!Array.isArray(payload?.routes)) throw new Error('Sailing reports unavailable');
   const routes = {};
   const reports = [];
   for (const route of payload.routes) {
     const { routeCode: direction } = route;
     if (!Object.hasOwn(directions, direction)) continue;
-    const observedAt = route.dataStatus === 'not-published' ? null : observation(route.observedAt);
+    const observedAt = route.dataStatus === 'not-published' ? null : observation(route.observedAt, requireSailingTimestamp);
     routes[direction] = {
       observedAt,
       available: route.dataStatus === 'available' && payload.meta?.stale !== true,
@@ -87,6 +90,7 @@ export function decodeConditions(payload) {
       if (scheduled === null) continue;
       const actual = reportedTime(sailing.actualDepartureTime, sailing.serviceDate, scheduled);
       const arrivalBase = (actual ?? scheduled) + directions[direction].duration;
+      const sourceTime = observation(sailing.statusObservedAt ?? sailing.observedAt, requireSailingTimestamp);
       reports.push({
         direction, scheduled, actual,
         estimatedDeparture: reportedTime(sailing.estimatedDepartureTime, sailing.serviceDate, scheduled),
@@ -94,7 +98,7 @@ export function decodeConditions(payload) {
         actualArrival: reportedTime(sailing.actualArrivalTime, sailing.arrivalDate ?? sailing.serviceDate, arrivalBase),
         vessel: typeof sailing.vesselName === 'string' ? sailing.vesselName : '',
         status: sailing.isCancelled || ['cancelled', 'canceled'].includes(sailing.status) ? 'cancelled' : sailing.status ?? 'unknown',
-        observedAt: observation(sailing.statusObservedAt ?? sailing.observedAt) ?? observedAt,
+        observedAt: requireSailingTimestamp ? sourceTime : sourceTime ?? observedAt,
       });
     }
   }
@@ -102,7 +106,7 @@ export function decodeConditions(payload) {
   return { routes, reports };
 }
 
-function decodeNonCapacityConditions(payload) {
+function decodeNonCapacityConditions(payload, options) {
   if (!Array.isArray(payload?.routes)) throw new Error('Sailing reports unavailable');
   // This endpoint's overall freshness describes schedules. Live reports carry their own observation times.
   return decodeConditions({
@@ -110,15 +114,17 @@ function decodeNonCapacityConditions(payload) {
       ...route.currentConditions,
       routeCode: route.routeCode,
     })),
-  });
+  }, options);
 }
 
-export async function fetchConditions(readJson) {
+export async function fetchConditions(readJson, options = {}) {
   const [capacity, nonCapacity] = await Promise.allSettled([
-    readJson(capacityConditionsUrl).then(decodeConditions),
-    readJson(nonCapacityConditionsUrl).then(decodeNonCapacityConditions),
+    readJson(capacityConditionsUrl).then((data) => decodeConditions(data, options)),
+    readJson(nonCapacityConditionsUrl).then((data) => decodeNonCapacityConditions(data, options)),
   ]);
   if (capacity.status === 'rejected' && nonCapacity.status === 'rejected') throw capacity.reason;
+  if (capacity.status === 'rejected') options.onError?.(capacity.reason);
+  if (nonCapacity.status === 'rejected') options.onError?.(nonCapacity.reason);
   const capacityRoutes = capacity.value?.routes ?? {};
   return {
     routes: { ...nonCapacity.value?.routes, ...capacityRoutes },
