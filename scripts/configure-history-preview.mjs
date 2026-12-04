@@ -19,5 +19,6 @@ await writeFile(new URL('wrangler.playback.local.jsonc', root), JSON.stringify({
   ...config,
   workers_dev: false,
   preview_urls: false,
+  vars: { ...config.vars, HISTORY_PLAYBACK_PUBLIC: 'false' },
   d1_databases: [{ ...archive, remote: !local }],
 }, null, 2) + '\n');

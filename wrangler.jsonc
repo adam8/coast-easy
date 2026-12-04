@@ -13,5 +13,11 @@
   "durable_objects": {
     "bindings": [{ "name": "FLEET_FEED", "class_name": "FleetFeed" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FleetFeed"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FleetFeed"] }],
+  "d1_databases": [{
+    "binding": "HISTORY",
+    "database_name": "coast-easy-history",
+    "database_id": "621ddaea-ea74-45e8-b2a9-ab4e51c51bd3"
+  }],
+  "vars": { "HISTORY_PLAYBACK_PUBLIC": "true" }
 }

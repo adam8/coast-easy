@@ -75,14 +75,41 @@ test('serve only recent eligible positions through a local archive binding', asy
   ]);
   const path = '/api/vessel-history';
   const local = new Request('http://127.0.0.1:8787' + path);
-  assert.equal((await vesselHistory(new Request('https://coasteasy.com' + path), db, now)).status, 404);
-  assert.equal((await vesselHistory(local, undefined, now)).status, 404);
-  assert.equal((await vesselHistory(new Request(local, { method: 'HEAD' }), db, now)).status, 204);
-  const response = await vesselHistory(local, db, now);
+  assert.equal((await vesselHistory(new Request('https://coasteasy.com' + path), db, { now })).status, 404);
+  assert.equal((await vesselHistory(local, undefined, { now })).status, 404);
+  assert.equal((await vesselHistory(new Request(local, { method: 'HEAD' }), db, { now })).status, 204);
+  const response = await vesselHistory(local, db, { now });
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
   const data = await response.json();
   assert.equal(data.start, now - 120 * minute);
   assert.deepEqual(data.positions.map(({ time }) => time), [now - 119 * minute]);
+});
+
+test('public playback offers licensed JSON and shares the same snapshot across query strings', async (t) => {
+  const { db } = database(t);
+  await writePositions(db, [{ ...position, time: now - minute }]);
+  const snapshots = new Map();
+  const options = {
+    now,
+    publicPlayback: true,
+    waitUntil: () => {},
+    cache: {
+      match: async (request) => snapshots.get(request.url)?.clone(),
+      put: async (request, response) => snapshots.set(request.url, response),
+    },
+  };
+  const url = 'https://coasteasy.com/api/vessel-history';
+  const response = await vesselHistory(new Request(url), db, options);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  const data = await response.json();
+  assert.equal(data.license, 'ODbL 1.0');
+  assert.equal(data.positions.length, 1);
+  const cached = await vesselHistory(new Request(url + '?extra=ignored'), {
+    prepare: () => assert.fail('The cached snapshot needs no database query'),
+  }, { ...options, now: now + minute });
+  assert.deepEqual(await cached.json(), data);
+  assert.equal(snapshots.size, 1);
 });
 
 test('scrub vessels together and leave gaps beyond the interpolation limit', () => {

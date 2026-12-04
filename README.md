@@ -56,7 +56,7 @@ pmtiles extract https://build.protomaps.com/20261120.pmtiles public/maps/salish-
 
 ### Data permissions
 
-The position archive accepts only real Open Waters receiver packets marked `CC0-1.0` from volunteer UDP or authenticated stations. It credits the provider in the source ID and stores normalized fixes rather than raw messages. Open Waters licenses its combined volunteer database under ODbL. Keep this archive private initially. For public playback or export, carry Open Waters attribution and comply with ODbL where it applies, including share-alike for publicly used adapted databases. Confirm a suitable hosted plan with Open Waters for commercial use. [Open Waters source policy](https://openwaters.io/ais/#license) · [Open Waters API](https://openwaters.io/api/ais/)
+The position archive accepts only real Open Waters receiver packets marked `CC0-1.0` from volunteer UDP or authenticated stations. It credits the provider in the source ID and stores normalized fixes rather than raw messages. Coast Easy offers the two-hour playback dataset as JSON under ODbL 1.0 with Open Waters attribution and a description of the sampling and normalization. **Download positions** saves the exact snapshot used by the map. The public endpoint serves only the playback window. Confirm a suitable hosted plan with Open Waters for commercial use. [Open Waters source policy](https://openwaters.io/ais/#license) · [Open Waters API](https://openwaters.io/api/ais/)
 
 AISHub permits attributed map display and restricts redistribution of raw positions and tracks. It is excluded from D1. AIS Stream remains a live source in the existing app. Its published docs announce a December 31, 2026 shutdown, and no grant for historical storage or redistribution was found. Its packets, including copies re-served by Open Waters, are excluded. [AISHub terms](https://www.aishub.net/terms) · [AIS Stream documentation](https://aisstream.io/documentation/) · [AIS Stream licensing discussion](https://github.com/aisstream/issues/issues/290)
 
@@ -76,11 +76,15 @@ npx wrangler deploy --config wrangler.history.local.jsonc
 
 Set retention and polling cadence in the deployment config. The cron expression controls both collectors. If you already made a deployment copy, update its cron to `*/5 * * * *` and set `HISTORY_SAILINGS_AUTHORIZED` to `true` before redeploying. The database is bound as `HISTORY`. Apply migrations before deploying changes that depend on them. The scheduled Worker has no public route. Check its Cron Trigger and Recent Events in Cloudflare after deployment.
 
-### Preview vessel playback
+### Vessel playback
 
-With Wrangler signed in and the database ID set in `wrangler.history.local.jsonc`, run `npm run preview:history` and open `http://127.0.0.1:8787` on the machine running Wrangler. The preview binds the remote archive to a local copy of the map Worker. The history button next to the map controls opens a shared timeline for the last two hours, ending at the latest recorded fix. Play advances two minutes per second. The map estimates positions between fixes up to eight minutes apart and leaves longer gaps visible. **Back to live** restores the current feed.
+The public map Worker binds the archive as `HISTORY` and enables playback with `HISTORY_PLAYBACK_PUBLIC`. The **History** button opens a shared timeline for a two-hour snapshot that refreshes every five minutes and ends at the latest recorded fix in the snapshot. Play advances two minutes per second. The map estimates positions between fixes up to eight minutes apart and leaves longer gaps visible. **Back to live** restores the current feed.
 
-The history endpoint is available only in a loopback preview with the D1 binding. The generated `wrangler.playback.local.jsonc` is ignored by Git, and the main deployment config omits the archive binding. Playback loads positions on demand and keeps them in memory. For an isolated D1 preview, run the local migrations, then run `node scripts/configure-history-preview.mjs --local` and `npx wrangler dev --ip 127.0.0.1 --config wrangler.playback.local.jsonc`.
+`GET /api/vessel-history` returns the positions and data license notice. The map Worker can reuse a snapshot across visitors at the same Cloudflare edge. Requests use a fixed time window, and the query only reads archived volunteer vessel positions. The GitHub deployment uses the existing D1 schema.
+
+### Preview vessel playback locally
+
+With Wrangler signed in and the database ID set in `wrangler.history.local.jsonc`, run `npm run preview:history` and open `http://127.0.0.1:8787` on the machine running Wrangler. The generated and ignored `wrangler.playback.local.jsonc` binds the remote archive to a local copy of the map Worker. For an isolated D1 preview, run the local migrations, then run `node scripts/configure-history-preview.mjs --local` and `npx wrangler dev --ip 127.0.0.1 --config wrangler.playback.local.jsonc`.
 
 ### Verify with no browsers connected
 

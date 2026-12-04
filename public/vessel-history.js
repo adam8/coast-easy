@@ -58,12 +58,14 @@ export function setupVesselHistory(onFrame) {
   const timestamp = byId('history-timestamp');
   const status = byId('history-status');
   const source = byId('history-attribution');
+  const download = byId('history-download');
   const endpoint = '/api/vessel-history';
   let request;
   let tracks;
   let frame;
   let time;
   let lastFrame;
+  let downloadUrl;
 
   function seek(next) {
     time = Math.max(Number(slider.min), Math.min(Number(slider.max), next));
@@ -103,6 +105,11 @@ export function setupVesselHistory(onFrame) {
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     tracks = undefined;
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      download.removeAttribute('href');
+      downloadUrl = undefined;
+    }
     onFrame(null);
     toggle.focus({ preventScroll: true });
   }
@@ -141,6 +148,8 @@ export function setupVesselHistory(onFrame) {
       slider.disabled = false;
       slider.hidden = false;
       play.disabled = false;
+      downloadUrl = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      download.href = downloadUrl;
       source.hidden = false;
       seek(latest);
     } catch {

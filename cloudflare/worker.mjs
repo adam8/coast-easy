@@ -164,13 +164,19 @@ export class FleetFeed extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
+  fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
-    if (pathname === '/api/vessel-history') return vesselHistory(request, env.HISTORY);
+    if (pathname === '/api/vessel-history') {
+      return vesselHistory(request, env.HISTORY, {
+        publicPlayback: env.HISTORY_PLAYBACK_PUBLIC === 'true',
+        cache: caches.default,
+        waitUntil: (promise) => ctx.waitUntil(promise),
+      });
+    }
     const live = Boolean(env.AISSTREAM_API_KEY?.trim());
     if (pathname === '/api/bootstrap' && !live) return bootstrap(request.method, 'replay', 'replay', []);
     if (live && pathname === '/api/events' && request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
