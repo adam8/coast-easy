@@ -69,7 +69,8 @@
 
         <div class="trip-service" id="trip-service" hidden>
           <p id="trip-freshness" class="trip-freshness" role="status"></p>
-          <aside class="trip-booking" id="trip-booking" hidden>Driving from Horseshoe Bay? Vehicle travel to Nanaimo requires advance booking. <a href="https://www.bcferries.com/hsb-travel" target="_blank" rel="noopener">BC Ferries booking information</a></aside>
+          <p class="trip-booking" id="trip-booking" hidden>Vehicle booking required</p>
+          <button type="button" class="info-button" data-info-target="sailing-info" data-icon="info" aria-label="Sailing information" aria-haspopup="dialog" title="Sailing information"></button>
         </div>
       </div>
     </section>
@@ -87,7 +88,10 @@
           <div class="fleet-top">
             <div class="section-label"><span data-icon="radar"></span> BC Ferries</div>
             <h3 id="fleet-title">Fleet tracker</h3>
-            <p id="fleet-caption">Loading the fleet roster…</p>
+            <div class="info-heading">
+              <p id="fleet-caption">Loading the fleet roster…</p>
+              <button type="button" class="info-button" data-info-target="fleet-info" data-icon="info" aria-label="Position sources" aria-haspopup="dialog" title="Position sources"></button>
+            </div>
             <dl class="fleet-stats">
               <div><dt>Tracked</dt><dd id="tracked-count">–</dd></div>
               <div><dt><i class="dot underway"></i> Underway</dt><dd id="underway-count">–</dd></div>
@@ -104,7 +108,6 @@
             </div>
           </div>
           <div class="fleet-list" id="fleet-list" aria-label="Vessels"></div>
-          <footer class="fleet-footer"><span data-icon="signal"></span><span id="fleet-source">Loading position source</span></footer>
         </aside>
 
         <section class="chart-panel" aria-label="Map and selected vessel">
@@ -144,12 +147,11 @@
                   <img id="vessel-photo" alt="" decoding="async" hidden>
                 </div>
                 <div>
-                  <h2 id="vessel-name"></h2>
+                  <div class="info-heading">
+                    <h2 id="vessel-name"></h2>
+                    <button type="button" class="info-button" data-info-target="vessel-info" data-icon="info" aria-label="Vessel credits" aria-haspopup="dialog" title="Vessel credits"></button>
+                  </div>
                   <p id="vessel-route"></p>
-                  <p class="vessel-photo-credit" id="vessel-photo-credit" hidden>
-                    <a id="vessel-photo-source" target="_blank" rel="noopener"></a>
-                    <span aria-hidden="true"> · </span><a id="vessel-photo-license" target="_blank" rel="noopener"></a>
-                  </p>
                 </div>
                 <button class="dismiss icon-only" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
               </div>
@@ -168,11 +170,11 @@
               <div class="history-controls">
                 <button class="map-button icon-only" id="history-play" type="button" aria-label="Play history" disabled><span data-icon="play"></span></button>
                 <output id="history-timestamp" for="history-time" aria-live="off"></output>
+                <button type="button" class="info-button" id="history-attribution" data-info-target="history-info" data-icon="info" aria-label="History data and license" aria-haspopup="dialog" title="History data and license" hidden></button>
                 <button class="map-button" id="history-live" type="button">Back to live</button>
               </div>
               <input id="history-time" type="range" step="any" aria-label="Vessel history time" disabled hidden>
               <p id="history-status" role="status"></p>
-              <p id="history-attribution" hidden>Contains information from the <a href="https://openwaters.io/ais/#license" target="_blank" rel="noopener">Open Waters AIS volunteer database</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Positions are estimated between nearby reports. <a id="history-download" download="coast-easy-vessel-positions.json">Download positions</a></p>
             </section>
           </div>
 
@@ -195,7 +197,6 @@
         <div id="trip-history"></div>
       </details>
     </div>
-    <p class="trip-sources"><span id="trip-conditions-source" hidden><a id="trip-conditions-link" target="_blank" rel="noopener">BC Ferries Current Conditions</a> ·</span> <a href="https://github.com/samuel-pratt/bc-ferries-api" target="_blank" rel="noopener">Sailing data source</a></p>
   </main>
   <dialog class="map-options-dialog" id="map-options" aria-labelledby="map-options-title">
     <header class="map-options-header">
@@ -232,12 +233,37 @@
       <button type="button" aria-controls="fleet-panel"><span data-icon="radar"></span>Fleet tracker</button>
       <button type="button" aria-controls="trip-timetable"><span data-icon="calendar"></span>Full timetable</button>
       <button type="button" aria-controls="trip-history"><span data-icon="history"></span>Departure history</button>
-      <a id="drawer-conditions-link" href="https://www.bcferries.com/current-conditions" target="_blank" rel="noopener"><span data-icon="signal"></span>BC Ferries Current Conditions</a>
-      <a href="https://github.com/samuel-pratt/bc-ferries-api" target="_blank" rel="noopener"><span data-icon="external"></span>Sailing data source</a>
+      <button type="button" data-info-target="sailing-info" aria-haspopup="dialog"><span data-icon="info"></span>Sailing information</button>
     </nav>
     <div class="drawer-panel" id="drawer-panel" hidden>
       <p class="trip-table-message" id="drawer-record-empty" hidden>Choose a crossing in the planner to see its records.</p>
     </div>
+  </dialog>
+  <dialog class="map-options-dialog info-dialog" id="info-dialog" aria-labelledby="info-title">
+    <header class="map-options-header">
+      <h2 id="info-title"></h2>
+      <button class="map-button icon-only" id="info-close" type="button" aria-label="Close information" data-icon="close" autofocus></button>
+    </header>
+    <section class="info-copy" id="sailing-info" data-title="Sailing information" hidden>
+      <p id="trip-booking-details" hidden>Vehicle travel from Horseshoe Bay to Departure Bay requires advance booking. <a href="https://www.bcferries.com/hsb-travel" target="_blank" rel="noopener">BC Ferries booking information</a></p>
+      <p><a id="trip-conditions-link" href="https://www.bcferries.com/current-conditions" target="_blank" rel="noopener">BC Ferries Current Conditions</a></p>
+      <p><a href="https://github.com/samuel-pratt/bc-ferries-api" target="_blank" rel="noopener">Community sailing data source</a></p>
+    </section>
+    <section class="info-copy" id="fleet-info" data-title="Position sources" hidden>
+      <p id="fleet-source">Loading position source</p>
+    </section>
+    <section class="info-copy" id="vessel-info" data-title="Vessel credits" hidden>
+      <p id="vessel-position-source"></p>
+      <p id="vessel-photo-credit" hidden>
+        <a id="vessel-photo-source" target="_blank" rel="noopener"></a>
+        <span aria-hidden="true"> · </span><a id="vessel-photo-license" target="_blank" rel="noopener"></a>
+        <span> · Resized thumbnail</span>
+      </p>
+    </section>
+    <section class="info-copy" id="history-info" data-title="History data and license" hidden>
+      <p>Contains information from the <a href="https://openwaters.io/ais/#license" target="_blank" rel="noopener">Open Waters AIS volunteer database</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Positions are estimated between nearby reports.</p>
+      <p><a id="history-download" download="coast-easy-vessel-positions.json">Download positions</a></p>
+    </section>
   </dialog>
 </body>
 </html>

@@ -17,6 +17,7 @@ const paths = {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-9 4h2m3 0h1m-9 3h1m3 0h1"/>',
   history: '<path d="M4 11a8 8 0 1 1 2 6M4 5v6h6m2-3v5l3 2"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   external: '<path d="M14 4h6v6m0-6-9 9m8 0v6H5V5h6"/>',
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8 11h8m-12 3a8 8 0 0 0 16 0m-16 0 3 2m13-2-3 2"/>',
 };

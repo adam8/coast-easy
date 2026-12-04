@@ -43,6 +43,7 @@ const mapBasemap = byId('map-basemap');
 const mapDownload = byId('map-download');
 const mapDownloadStatus = byId('map-download-status');
 const speedChart = byId('speed-chart');
+const vesselPositionSource = byId('vessel-position-source');
 const vesselAvatar = byId('vessel-avatar');
 const vesselPhoto = byId('vessel-photo');
 const vesselPhotoFallback = byId('vessel-photo-fallback');
@@ -131,6 +132,20 @@ let displayedVesselPhoto;
 try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; } catch { /* The map also works without storage. */ }
 
 for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
+
+const infoDialog = byId('info-dialog');
+let infoTrigger;
+for (const button of document.querySelectorAll('[data-info-target]')) {
+  button.addEventListener('click', () => {
+    const content = byId(button.dataset.infoTarget);
+    for (const section of infoDialog.querySelectorAll('.info-copy')) section.hidden = section !== content;
+    byId('info-title').textContent = content.dataset.title;
+    infoTrigger = button;
+    infoDialog.showModal();
+  });
+}
+byId('info-close').addEventListener('click', () => infoDialog.close());
+infoDialog.addEventListener('close', () => infoTrigger?.focus({ preventScroll: true }));
 
 if (navigator.maxTouchPoints > 0) {
   // Safari also reports viewport pinches as gesture events, separate from the map's touch events.
@@ -367,7 +382,12 @@ function renderDetails() {
   const routeLabel = report?.route
     ? 'Route ' + report.route.number + ' · ' + report.route.name
     : (vessel.mmsi ? 'MMSI ' + vessel.mmsi : 'BC Ferries roster');
-  byId('vessel-route').textContent = report?.supplemental ? routeLabel + ' · Open Waters AIS' : routeLabel;
+  byId('vessel-route').textContent = routeLabel;
+  const positionSource = !position ? 'No position report for this vessel.'
+    : historyFrame ? 'Recorded positions from Open Waters AIS.'
+      : report.supplemental ? 'Positions from Open Waters AIS.'
+        : state.mode === 'live' ? 'Positions from AIS Stream.' : 'Simulated vessel positions.';
+  if (vesselPositionSource.textContent !== positionSource) vesselPositionSource.textContent = positionSource;
   byId('vessel-speed').textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
   byId('vessel-course').textContent = direction(position?.course ?? position?.heading);
   byId('vessel-seen').textContent = position ? elapsedLabel(position.time) : historyFrame ? 'No report' : 'Awaiting';
@@ -943,13 +963,32 @@ function selectBasemap(salish) {
   refreshBasemap();
 }
 
+function setUpMapCredits(attribution) {
+  const summary = attribution.querySelector('summary');
+  const credits = attribution.querySelector('.maplibregl-ctrl-attrib-inner');
+  if (!summary || !credits) return;
+  summary.title = 'Map credits';
+  summary.setAttribute('aria-label', 'Map credits');
+  let collapseTimer;
+  const expanded = () => attribution.classList.contains('maplibregl-compact-show');
+  summary.addEventListener('click', () => clearTimeout(collapseTimer));
+  const showCredits = () => {
+    if (!credits.textContent.trim()) return;
+    if (!expanded()) summary.click();
+    clearTimeout(collapseTimer);
+    collapseTimer = setTimeout(() => { if (expanded()) summary.click(); }, 5_000);
+  };
+  new MutationObserver(showCredits).observe(credits, { childList: true });
+  showCredits();
+}
+
 function initMap() {
   activeBasemap = state.offline ? 'coast' : 'standard';
   try {
     map = new maplibregl.Map({
       container: 'map', style: state.offline ? coastStyle() : '/basemap.json',
       center: [-123.78, 49.2], zoom: 7.6, minZoom: 4, maxZoom: 16,
-      attributionControl: { compact: false, customAttribution: state.mode === 'live' ? supplementalAttribution : undefined },
+      attributionControl: { compact: true, customAttribution: state.mode === 'live' ? supplementalAttribution : undefined },
       dragRotate: false, pitchWithRotate: false,
       cooperativeGestures: !compactLayout.matches,
     });
@@ -960,7 +999,10 @@ function initMap() {
   }
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   mapAttribution = mapContainer.querySelector('.maplibregl-ctrl-attrib');
-  if (mapAttribution) mapLayoutObserver.observe(mapAttribution);
+  if (mapAttribution) {
+    mapLayoutObserver.observe(mapAttribution);
+    setUpMapCredits(mapAttribution);
+  }
   map.on('zoom', updateVesselMarkerScales);
   fitMap();
   map.on('movestart', (event) => { if (event.originalEvent) cameraFocus = null; });

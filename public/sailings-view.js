@@ -14,8 +14,8 @@ const dateWeekday = byId('trip-date-weekday');
 const miniCalendar = byId('trip-mini-calendar');
 const pills = byId('trip-pills');
 const pillsMessage = byId('trip-pills-message');
-const drawerConditionsLink = byId('drawer-conditions-link');
-const conditionsIndex = drawerConditionsLink.href;
+const conditionsLink = byId('trip-conditions-link');
+const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
@@ -258,8 +258,10 @@ function render() {
   byId('trip-sailing-step').hidden = !route;
   byId('trip-service').hidden = !route;
   byId('trip-records').hidden = !route;
-  byId('trip-conditions-source').hidden = !route;
-  drawerConditionsLink.href = route?.conditions ?? conditionsIndex;
+  conditionsLink.href = route?.conditions ?? conditionsIndex;
+  const needsBooking = direction === 'HSBNAN';
+  byId('trip-booking').hidden = !needsBooking;
+  byId('trip-booking-details').hidden = !needsBooking;
   if (!route) {
     renderPills([], null, direction, date);
     byId('trip-timetable-date').textContent = '';
@@ -279,8 +281,6 @@ function render() {
   } else {
     status.textContent = navigator.onLine ? 'Timetable · Live conditions unavailable' : 'Offline · Saved timetable';
   }
-  byId('trip-booking').hidden = direction !== 'HSBNAN';
-  byId('trip-conditions-link').href = route.conditions;
   renderHistory(direction, now);
 
   byId('trip-timetable-date').textContent = validDate ? shortDate(start) : '';

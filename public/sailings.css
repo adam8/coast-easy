@@ -38,10 +38,9 @@
 }
 .trip-calendar-day { width: 3px; height: 3px; border-radius: 50%; background: #9bb0c5; }
 .trip-calendar-day.is-selected { width: 5px; height: 5px; background: var(--accent-ink); }
-.trip-service { margin-top: 4px; }
-.trip-booking { margin-top: 8px; padding: 10px; border-radius: 8px; background: #f8f0dc; color: #634b28; font-size: .85rem; line-height: 1.5; }
-.trip-booking a, .trip-sources a { color: inherit; text-underline-offset: 3px; font-weight: 700; }
-.trip-booking a { display: block; margin-top: 5px; }
+.trip-service { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; margin-top: 4px; }
+.trip-service .info-button { margin-inline-start: auto; }
+.trip-booking { color: #634b28; font-size: .75rem; font-weight: 750; }
 .trip-freshness { color: var(--muted); font-size: .75rem; line-height: 1.1; letter-spacing: .03em; text-transform: uppercase; }
 .trip-freshness[data-live="true"] { color: var(--accent-ink); }
 .trip-sailing-step { padding-top: 8px; min-width: 0; }
@@ -78,7 +77,6 @@
 .trip-table tr + tr td { border-top: 1px solid #e9f0f7; }
 .trip-table small { display: block; color: var(--muted); margin-top: 3px; }
 .trip-table-message { padding: 13px 15px; font-size: .9rem; color: var(--muted); }
-.trip-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--accent-ink); margin-top: 14px; font-size: .84rem; }
 @media (min-width: 711px) and (min-height: 501px), (min-width: 951px) {
   .trip-criteria { display: flex; justify-content: center; align-items: center; gap: 16px; }
   .trip-ports { flex: 1 1 32rem; min-width: 0; }
@@ -98,7 +96,7 @@
   html, body { overflow: hidden; overscroll-behavior: none; }
   body { height: 100dvh; }
   .coast-content { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: calc(100dvh - var(--header-height)); padding: 0; }
-  .coast-content > :is(#trip-records, .trip-sources) { display: none; }
+  .coast-content > #trip-records { display: none; }
   #sailings, .map-section { grid-area: 1 / 1; }
   .masthead, #sailings {
     background: rgb(255 255 255 / 65%);
