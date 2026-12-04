@@ -1,11 +1,14 @@
 /* global self, caches */
-const cacheName = 'coast-easy-shell-v81';
+const cacheName = 'coast-easy-shell-v82';
+const vesselPhotoPath = /^\/vessels\/[A-Z0-9]+\.webp$/;
+const vesselPhotoCache = 'coast-easy-vessel-photos-v1';
 const assets = new Map([
   ['/', /text\/html/i],
   ['/app.js', /javascript/i],
   ['/open-waters.js', /javascript/i],
   ['/report-cache.js', /javascript/i],
   ['/vessel-history.js', /javascript/i],
+  ['/vessel-photos.js', /javascript/i],
   ['/map-sheet.js', /javascript/i],
   ['/demo.js', /javascript/i],
   ['/icons.js', /javascript/i],
@@ -32,7 +35,8 @@ const assets = new Map([
 ]);
 
 async function isAppAsset(path, response) {
-  if (!response.ok || !assets.get(path).test(response.headers.get('Content-Type') ?? '')) return false;
+  const type = assets.get(path) ?? /image\/webp/i;
+  if (!response.ok || !type.test(response.headers.get('Content-Type') ?? '')) return false;
   if (path !== '/') return true;
   const html = await response.clone().text();
   return html.includes('id="map"') && html.includes('id="fleet-list"');
@@ -60,7 +64,7 @@ self.addEventListener('activate', (event) => {
 });
 
 async function respond(request, path) {
-  const cache = await caches.open(cacheName).catch(() => null);
+  const cache = await caches.open(vesselPhotoPath.test(path) ? vesselPhotoCache : cacheName).catch(() => null);
   if (self.navigator.onLine !== false) {
     try {
       const response = await fetch(request, { signal: AbortSignal.timeout(3500) });
@@ -84,7 +88,8 @@ async function respond(request, path) {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method === 'GET' && url.origin === self.location.origin && assets.has(url.pathname)) {
+  if (event.request.method === 'GET' && url.origin === self.location.origin &&
+      (assets.has(url.pathname) || vesselPhotoPath.test(url.pathname))) {
     event.respondWith(respond(event.request, url.pathname));
   }
 });

@@ -215,11 +215,16 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 #history-status:empty { display: none; }
 #history-attribution a { color: var(--accent-ink); }
 .chart-panel:has(.position-history:not([hidden])) .map-key { display: none; }
-.card-top { display: grid; grid-template-columns: 38px minmax(0, 1fr) 25px; gap: 9px; align-items: center; }
+.card-top { display: grid; grid-template-columns: auto minmax(0, 1fr) 25px; gap: 9px; align-items: center; }
 .card-avatar { display: grid; place-items: center; height: 38px; width: 38px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); }
+.card-avatar.has-photo { width: clamp(76px, 25vw, 110px); height: 68px; overflow: hidden; }
+.card-avatar > * { grid-area: 1 / 1; }
+.card-avatar img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .card-avatar svg { width: 21px; height: 21px; }
 .card-top h2 { font-size: 1rem; font-weight: 800; letter-spacing: -.026em; }
 .card-top p { padding-top: 3px; color: var(--muted); font-size: .795rem; line-height: 1.25; }
+.card-top .vessel-photo-credit { font-size: .7rem; }
+.vessel-photo-credit a { color: inherit; }
 .dismiss { justify-self: end; width: 25px; height: 25px; border: 0; background: transparent; color: var(--muted); border-radius: 5px; }
 .dismiss:hover { background: var(--accent-soft); }
 .dismiss svg { width: 16px; height: 16px; }
@@ -306,7 +311,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
-  .vessel-card .card-top { grid-template-columns: 38px minmax(0, 1fr) 44px; }
+  .vessel-card .card-top { grid-template-columns: auto minmax(0, 1fr) 44px; }
   .vessel-card .dismiss { width: 44px; height: 44px; }
   .history-controls .map-button { min-height: 44px; }
   #history-time { height: 32px; touch-action: pan-y; }

@@ -6,6 +6,7 @@ import WebSocket from 'ws';
 import { aisStreamUrl, eventFrame, recordPosition, subscription } from './ais-feed.mjs';
 import { collectSailings } from './sailings-server.mjs';
 import { salishMapPath, salishPartBytes, salishPartsPath } from './public/salish-map.js';
+import { vesselPhotos } from './public/vessel-photos.js';
 
 const apiKey = process.env.AISSTREAM_API_KEY?.trim();
 const mode = apiKey ? 'live' : 'replay';
@@ -27,6 +28,8 @@ const staticFiles = new Map([
   ['/open-waters.js', ['public/open-waters.js', 'text/javascript; charset=utf-8']],
   ['/report-cache.js', ['public/report-cache.js', 'text/javascript; charset=utf-8']],
   ['/vessel-history.js', ['public/vessel-history.js', 'text/javascript; charset=utf-8']],
+  ['/vessel-photos.js', ['public/vessel-photos.js', 'text/javascript; charset=utf-8']],
+  ...Object.keys(vesselPhotos).map((id) => [`/vessels/${id}.webp`, [`public/vessels/${id}.webp`, 'image/webp']]),
   ['/sw.js', ['public/sw.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['public/style.css', 'text/css; charset=utf-8']],
   ['/sailings.css', ['public/sailings.css', 'text/css; charset=utf-8']],

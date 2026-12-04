@@ -139,10 +139,17 @@
             <article class="vessel-card" id="vessel-card" aria-label="Selected vessel" hidden>
               <div class="sheet-grip" aria-hidden="true"></div>
               <div class="card-top">
-                <span class="card-avatar" data-icon="ship"></span>
+                <div class="card-avatar" id="vessel-avatar">
+                  <span id="vessel-photo-fallback" data-icon="ship"></span>
+                  <img id="vessel-photo" alt="" decoding="async" hidden>
+                </div>
                 <div>
                   <h2 id="vessel-name"></h2>
                   <p id="vessel-route"></p>
+                  <p class="vessel-photo-credit" id="vessel-photo-credit" hidden>
+                    <a id="vessel-photo-source" target="_blank" rel="noopener"></a>
+                    <span aria-hidden="true"> · </span><a id="vessel-photo-license" target="_blank" rel="noopener"></a>
+                  </p>
                 </div>
                 <button class="dismiss icon-only" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
               </div>

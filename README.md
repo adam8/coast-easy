@@ -18,6 +18,8 @@ Run `npm run deploy -- --dry-run` to package and check the build locally. Run `n
 
 Open the app once while online over HTTPS or localhost so the browser can save the app, roster, routes, and coastline. On that browser, the app can then reopen offline. It keeps the latest AIS reports and up to 15 minutes of track history preceding each report on the device. The status badge shows when the browser is offline or the live feed is disconnected. Live updates resume when the connection recovers.
 
+Vessel detail cards show Wikimedia Commons photos where available. Each thumbnail credits its photographer and links to the original file and license. The app loads photos on demand and keeps viewed thumbnails for offline use. The thumbnails in `public/vessels/` are resized WebP copies under the licenses in `public/vessel-photos.js`. The photo of Pune'luxutth shows the same vessel under its former name, Kuper.
+
 To install Coast Easy, use the **Install** button when it appears or your browser's app installation menu. On iPhone and iPad, use Safari's **Share → Add to Home Screen**. The installed app opens in its own window and uses the same offline data.
 
 The sailing planner covers ten crossings in both directions:

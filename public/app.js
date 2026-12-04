@@ -7,6 +7,7 @@ import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from
 import { directions, terminals } from './sailings.js';
 import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
 import { setupVesselHistory } from './vessel-history.js';
+import { vesselPhotos } from './vessel-photos.js';
 
 const byId = (id) => document.getElementById(id);
 const fleetList = byId('fleet-list');
@@ -42,6 +43,12 @@ const mapBasemap = byId('map-basemap');
 const mapDownload = byId('map-download');
 const mapDownloadStatus = byId('map-download-status');
 const speedChart = byId('speed-chart');
+const vesselAvatar = byId('vessel-avatar');
+const vesselPhoto = byId('vessel-photo');
+const vesselPhotoFallback = byId('vessel-photo-fallback');
+const vesselPhotoCredit = byId('vessel-photo-credit');
+const vesselPhotoSource = byId('vessel-photo-source');
+const vesselPhotoLicense = byId('vessel-photo-license');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const compactLayout = matchMedia('(max-width: 710px), (max-width: 950px) and (max-height: 500px)');
 const sidePlanner = matchMedia('(min-width: 640px) and (max-width: 950px) and (max-height: 500px)');
@@ -119,6 +126,7 @@ let drawerEntry;
 let drawerDrag;
 let historyFrame;
 let pendingVesselFocus;
+let displayedVesselPhoto;
 
 try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; } catch { /* The map also works without storage. */ }
 
@@ -311,11 +319,48 @@ function renderSpeed(report) {
   ctx.stroke();
 }
 
+function renderVesselPhoto(vessel) {
+  if (vessel.id === displayedVesselPhoto) return;
+  displayedVesselPhoto = vessel.id;
+  const photo = vesselPhotos[vessel.id];
+  vesselAvatar.classList.toggle('has-photo', Boolean(photo));
+  vesselPhotoFallback.hidden = false;
+  vesselPhoto.hidden = true;
+  vesselPhotoCredit.hidden = true;
+  if (!photo) {
+    vesselPhoto.removeAttribute('src');
+    return;
+  }
+  vesselPhoto.alt = 'Photo of ' + vessel.name;
+  vesselPhotoSource.href = photo.source;
+  vesselPhotoSource.textContent = 'Photo: ' + photo.author;
+  vesselPhotoSource.title = photo.title + ' (resized thumbnail)';
+  vesselPhotoLicense.href = photo.licenseUrl;
+  vesselPhotoLicense.textContent = photo.license;
+  vesselPhoto.src = '/vessels/' + vessel.id + '.webp';
+}
+
+vesselPhoto.addEventListener('load', () => {
+  vesselPhoto.hidden = false;
+  vesselPhotoFallback.hidden = true;
+  vesselPhotoCredit.hidden = false;
+});
+vesselPhoto.addEventListener('error', () => {
+  vesselPhoto.hidden = true;
+  vesselPhotoFallback.hidden = false;
+  vesselPhotoCredit.hidden = true;
+  vesselPhoto.removeAttribute('src');
+});
+
 function renderDetails() {
   const vessel = state.fleet.find(({ id }) => id === state.selected);
   const card = byId('vessel-card');
   card.hidden = !vessel;
-  if (!vessel) return;
+  if (!vessel) {
+    if (!vesselPhoto.hasAttribute('src')) displayedVesselPhoto = undefined;
+    return;
+  }
+  renderVesselPhoto(vessel);
   const report = reportFor(vessel.id);
   const position = report?.position;
   byId('vessel-name').textContent = vessel.name;
