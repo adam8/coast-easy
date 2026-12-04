@@ -118,6 +118,7 @@ let drawerExit;
 let drawerEntry;
 let drawerDrag;
 let historyFrame;
+let pendingVesselFocus;
 
 try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; } catch { /* The map also works without storage. */ }
 
@@ -444,7 +445,7 @@ function openTerminalChoices(terminal, vessel, point, trigger) {
 
   for (const [label, action] of [
     [side ? `Sail ${side} ${name}` : `View ${name} terminal`, () => activateTerminal(terminal)],
-    ['View ' + vessel.name, () => selectVessel(vessel.id, false)],
+    ['View ' + vessel.name, () => selectVessel(vessel.id)],
   ]) {
     const button = document.createElement('button');
     button.className = 'map-button';
@@ -488,7 +489,7 @@ function positionMarker(vessel, position, status) {
         return;
       }
       terminalPopup?.remove();
-      selectVessel(vessel.id, false);
+      selectVessel(vessel.id);
     });
     const marker = new maplibregl.Marker({ element, rotationAlignment: 'map' });
     item = { marker, element, symbol };
@@ -548,6 +549,11 @@ function render() {
   renderFleet();
   renderDetails();
   renderMap();
+  if (pendingVesselFocus) {
+    const { id, zoomIn } = pendingVesselFocus;
+    pendingVesselFocus = undefined;
+    centerVessel(id, zoomIn);
+  }
 }
 
 function queueRender() {
@@ -557,21 +563,36 @@ function queueRender() {
   }
 }
 
-function selectVessel(id, moveMap) {
+function selectVessel(id, zoomIn = false) {
   if (id) vesselSheet.reset();
   state.selected = id;
-  const pos = reportFor(id)?.position;
-  if (moveMap && mapReady && pos) {
-    cameraFocus = null;
-    const padding = compactLayout.matches ? compactMapPadding() : null;
-    map.easeTo({
-      center: [pos.lon, pos.lat],
-      zoom: Math.max(8.2, map.getZoom()),
-      offset: padding ? [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2 - 35] : [0, -45],
-      duration: reducedMotion.matches ? 0 : 650,
-    });
-  }
+  pendingVesselFocus = id ? { id, zoomIn } : undefined;
+  if (id && reportFor(id)?.position) cameraFocus = null;
   queueRender();
+}
+
+function vesselMapOffset() {
+  const view = mapContainer.getBoundingClientRect();
+  const card = planner.getBoundingClientRect();
+  const left = sidePlanner.matches ? Math.max(view.left, card.right) : view.left;
+  const overlay = sidePlanner.matches ? masthead.getBoundingClientRect() : card;
+  const top = Math.max(view.top, overlay.bottom);
+  // Measure the sheet stack in its resting position while its cards slide in.
+  const sheetTop = mapBottomControls.getBoundingClientRect().top;
+  const attributionHeight = mapAttribution?.offsetHeight ?? 0;
+  const bottom = Math.max(top, Math.min(view.bottom, sheetTop - attributionHeight - 3));
+  return [(left - view.left) / 2, (top + bottom - view.top - view.bottom) / 2];
+}
+
+function centerVessel(id, zoomIn) {
+  const pos = reportFor(id)?.position;
+  if (!mapReady || !pos) return;
+  map.easeTo({
+    center: [pos.lon, pos.lat],
+    zoom: zoomIn ? Math.max(8.2, map.getZoom()) : map.getZoom(),
+    offset: compactLayout.matches ? vesselMapOffset() : [0, zoomIn ? -45 : 0],
+    duration: reducedMotion.matches ? 0 : 300,
+  });
 }
 
 function compactMapPadding() {
@@ -1338,7 +1359,7 @@ byId('routes-toggle').addEventListener('click', (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(state.routesVisible));
   setRoutesVisibility();
 });
-const vesselSheet = setupMapSheet(byId('vessel-card'), compactLayout, () => selectVessel(null, false));
+const vesselSheet = setupMapSheet(byId('vessel-card'), compactLayout, () => selectVessel(null));
 byId('dismiss-vessel').addEventListener('click', vesselSheet.close);
 document.addEventListener('pointerdown', (event) => {
   if (terminalPopup && !terminalPopup.getElement().contains(event.target)) terminalPopup.remove();

@@ -288,6 +288,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .map-options-dialog { inset: calc(var(--header-height) + 8px) var(--map-gutter-right) auto auto; margin: 0; max-height: calc(100% - var(--header-height) - 16px - env(safe-area-inset-bottom)); }
   .map-options-zoom { display: flex; }
   .map-bottom-controls { inset: auto 0 0; width: 100%; max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 12px)); gap: 0; }
+  .map-bottom-controls:has(.vessel-card:not([hidden])) { max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 72px)); }
   .map-bottom-controls > :is(.vessel-card, .position-history) {
     width: 100%;
     min-height: 0;
@@ -301,6 +302,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .position-history { z-index: 1; flex-shrink: 0; }
+  .map-bottom-controls:has(.vessel-card:not([hidden])) .position-history { flex-shrink: 1; }
   .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
