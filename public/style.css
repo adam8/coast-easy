@@ -203,6 +203,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .marker.is-selected .marker-symbol { background: #153f6d; box-shadow: 0 0 0 3px #daeaff, 0 2px 6px #173c6277; }
 .marker:hover .marker-symbol { filter: brightness(1.1); }
 .map-bottom-controls { position: absolute; left: 17px; bottom: 24px; width: min(430px, calc(100% - 34px)); z-index: 2; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.sheet-grip { display: none; }
 .vessel-card, .position-history { background: var(--control-surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 5px 20px #173c6230; pointer-events: auto; }
 .vessel-card { width: min(340px, 100%); padding: 13px 14px 11px; }
 .position-history { padding: 8px 10px; }
@@ -283,12 +284,33 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   #history-toggle .history-toggle-label { display: none; }
   .map-options-header .map-button { width: 44px; height: 44px; }
   .maplibregl-ctrl-top-right, #desktop-map-controls { display: none; }
-  .maplibregl-ctrl-bottom-right { right: var(--map-gutter-right); bottom: max(3px, env(safe-area-inset-bottom)); }
+  .maplibregl-ctrl-bottom-right { right: var(--map-gutter-right); bottom: max(env(safe-area-inset-bottom), calc(var(--map-sheet-height, 0px) + 3px)); }
   .map-options-dialog { inset: calc(var(--header-height) + 8px) var(--map-gutter-right) auto auto; margin: 0; max-height: calc(100% - var(--header-height) - 16px - env(safe-area-inset-bottom)); }
   .map-options-zoom { display: flex; }
-  .map-bottom-controls { bottom: var(--map-card-bottom); left: var(--map-gutter-left); width: min(430px, calc(100% - var(--map-gutter-left) - 12px)); max-height: max(50px, calc(100% - var(--planner-depth, 0px) - var(--map-card-bottom) - 10px)); }
-  .vessel-card { min-height: 0; max-height: 225px; overflow-y: auto; }
-  .position-history { flex: 0 0 auto; }
+  .map-bottom-controls { inset: auto 0 0; width: 100%; max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 12px)); gap: 0; }
+  .map-bottom-controls > :is(.vessel-card, .position-history) {
+    width: 100%;
+    min-height: 0;
+    padding: 0 max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .map-bottom-controls > :not([hidden]):not(:has(~ :not([hidden]))) {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .position-history { z-index: 1; flex-shrink: 0; }
+  .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
+  .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
+  .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
+  .vessel-card .card-top { grid-template-columns: 38px minmax(0, 1fr) 44px; }
+  .vessel-card .dismiss { width: 44px; height: 44px; }
+  .history-controls .map-button { min-height: 44px; }
+  #history-time { height: 32px; touch-action: pan-y; }
+  @media (prefers-reduced-motion: no-preference) {
+    .map-bottom-controls > :not([hidden]) { animation: map-sheet-slide-in 220ms ease-out; }
+  }
   .map-key { display: none; }
   .region-select select { width: 125px; padding-inline: 30px 22px; }
 }
@@ -304,6 +326,9 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 }
 @keyframes drawer-slide-in {
   from { transform: translateX(100%); }
+}
+@keyframes map-sheet-slide-in {
+  from { transform: translateY(100%); }
 }
 @media (max-width: 375px) {
   .brand-name { display: none; }

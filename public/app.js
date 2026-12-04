@@ -1,4 +1,5 @@
 import { createReplay } from './demo.js';
+import { setupMapSheet } from './map-sheet.js';
 import { icon } from './icons.js';
 import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, supplementalPosition } from './open-waters.js';
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
@@ -28,6 +29,7 @@ const masthead = document.querySelector('.masthead');
 const planner = byId('sailings');
 const plannerLayout = planner.querySelector('.sailings-layout');
 const mapContainer = byId('map');
+const mapBottomControls = document.querySelector('.map-bottom-controls');
 const mapToolbar = byId('map-toolbar');
 const mapViewActions = byId('map-view-actions');
 const mapSectionHeader = byId('map-view').querySelector('.map-section-header');
@@ -556,6 +558,7 @@ function queueRender() {
 }
 
 function selectVessel(id, moveMap) {
+  if (id) vesselSheet.reset();
   state.selected = id;
   const pos = reportFor(id)?.position;
   if (moveMap && mapReady && pos) {
@@ -916,7 +919,7 @@ setupVesselHistory((frame) => {
   historyFrame = frame;
   if (changedMode) renderFeed();
   queueRender();
-});
+}, compactLayout);
 
 function loadSnapshot(snapshot) {
   state.feed = snapshot.feed;
@@ -1273,6 +1276,9 @@ syncDrawerLayout();
 const mapLayoutObserver = new ResizeObserver(updateMapLayout);
 mapLayoutObserver.observe(planner);
 mapLayoutObserver.observe(mapContainer);
+new ResizeObserver(([entry]) => {
+  mapContainer.parentElement.style.setProperty('--map-sheet-height', entry.contentRect.height + 'px');
+}).observe(mapBottomControls);
 sidePlanner.addEventListener('change', updateMapLayout);
 
 byId('fleet-search').addEventListener('input', (event) => {
@@ -1332,7 +1338,8 @@ byId('routes-toggle').addEventListener('click', (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(state.routesVisible));
   setRoutesVisibility();
 });
-byId('dismiss-vessel').addEventListener('click', () => selectVessel(null, false));
+const vesselSheet = setupMapSheet(byId('vessel-card'), compactLayout, () => selectVessel(null, false));
+byId('dismiss-vessel').addEventListener('click', vesselSheet.close);
 document.addEventListener('pointerdown', (event) => {
   if (terminalPopup && !terminalPopup.getElement().contains(event.target)) terminalPopup.remove();
 });

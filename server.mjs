@@ -23,6 +23,7 @@ const staticFiles = new Map([
   ['/app.js', ['public/app.js', 'text/javascript; charset=utf-8']],
   ['/demo.js', ['public/demo.js', 'text/javascript; charset=utf-8']],
   ['/icons.js', ['public/icons.js', 'text/javascript; charset=utf-8']],
+  ['/map-sheet.js', ['public/map-sheet.js', 'text/javascript; charset=utf-8']],
   ['/open-waters.js', ['public/open-waters.js', 'text/javascript; charset=utf-8']],
   ['/report-cache.js', ['public/report-cache.js', 'text/javascript; charset=utf-8']],
   ['/vessel-history.js', ['public/vessel-history.js', 'text/javascript; charset=utf-8']],

@@ -91,7 +91,6 @@
   :root {
     --map-gutter-left: max(10px, env(safe-area-inset-left));
     --map-gutter-right: max(10px, env(safe-area-inset-right));
-    --map-card-bottom: max(31px, calc(env(safe-area-inset-bottom) + 26px));
     --overlay-control-opacity: 85%;
     --overlay-control-surface: color-mix(in srgb, var(--control-surface) var(--overlay-control-opacity), transparent);
     --overlay-control-highlight: color-mix(in srgb, var(--accent-soft) var(--overlay-control-opacity), transparent);

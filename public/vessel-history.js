@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { setupMapSheet } from './map-sheet.js';
 
 const minute = 60_000;
 const maxGap = 8 * minute;
@@ -48,7 +49,7 @@ export function historyReports(tracks, time) {
   return reports;
 }
 
-export function setupVesselHistory(onFrame) {
+export function setupVesselHistory(onFrame, compactLayout) {
   const byId = (id) => document.getElementById(id);
   const toggle = byId('history-toggle');
   const panel = byId('position-history');
@@ -60,6 +61,7 @@ export function setupVesselHistory(onFrame) {
   const source = byId('history-attribution');
   const download = byId('history-download');
   const endpoint = '/api/vessel-history';
+  const sheet = setupMapSheet(panel, compactLayout, close);
   let request;
   let tracks;
   let frame;
@@ -116,7 +118,7 @@ export function setupVesselHistory(onFrame) {
 
   async function open() {
     if (!panel.hidden) {
-      close();
+      sheet.close();
       return;
     }
     panel.hidden = false;
@@ -160,10 +162,7 @@ export function setupVesselHistory(onFrame) {
   }
 
   toggle.addEventListener('click', open);
-  back.addEventListener('click', close);
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') close();
-  });
+  back.addEventListener('click', sheet.close);
   slider.addEventListener('input', () => {
     stop();
     seek(slider.valueAsNumber);
