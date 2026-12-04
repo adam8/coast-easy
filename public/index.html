@@ -122,6 +122,10 @@
               </label>
             </div>
             <div class="map-actions" id="map-view-actions">
+              <button type="button" class="map-button" id="history-toggle" title="Vessel history" aria-label="Vessel history" aria-controls="position-history" aria-expanded="false" hidden>
+                <span data-icon="history"></span>
+                <span class="history-toggle-label">History</span>
+              </button>
               <button type="button" class="map-button icon-only" id="map-options-toggle" aria-label="Map options" aria-haspopup="dialog" aria-controls="map-options" aria-expanded="false">
                 <span data-icon="layers"></span>
               </button>
@@ -131,25 +135,37 @@
             </div>
           </div>
           <div class="map-message" id="map-message" role="status" hidden></div>
-          <article class="vessel-card" id="vessel-card" aria-label="Selected vessel" hidden>
-            <div class="card-top">
-              <span class="card-avatar" data-icon="ship"></span>
-              <div>
-                <h2 id="vessel-name"></h2>
-                <p id="vessel-route"></p>
+          <div class="map-bottom-controls">
+            <article class="vessel-card" id="vessel-card" aria-label="Selected vessel" hidden>
+              <div class="card-top">
+                <span class="card-avatar" data-icon="ship"></span>
+                <div>
+                  <h2 id="vessel-name"></h2>
+                  <p id="vessel-route"></p>
+                </div>
+                <button class="dismiss icon-only" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
               </div>
-              <button class="dismiss icon-only" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
-            </div>
-            <div class="card-readings">
-              <div><span>Speed</span><strong id="vessel-speed"></strong></div>
-              <div><span>Course</span><strong id="vessel-course"></strong></div>
-              <div><span>Last report</span><strong id="vessel-seen"></strong></div>
-            </div>
-            <div class="chart-area">
-              <div class="chart-caption"><span>Speed over time</span><span id="chart-window">15 min</span></div>
-              <canvas id="speed-chart" height="37" role="img" aria-label="Speed history from the 15 minutes before the latest report"></canvas>
-            </div>
-          </article>
+              <div class="card-readings">
+                <div><span>Speed</span><strong id="vessel-speed"></strong></div>
+                <div><span>Course</span><strong id="vessel-course"></strong></div>
+                <div><span>Last report</span><strong id="vessel-seen"></strong></div>
+              </div>
+              <div class="chart-area">
+                <div class="chart-caption"><span>Speed over time</span><span id="chart-window">15 min</span></div>
+                <canvas id="speed-chart" height="37" role="img" aria-label="Speed history from the 15 minutes before the latest report"></canvas>
+              </div>
+            </article>
+            <section class="position-history" id="position-history" aria-label="Vessel position history" hidden>
+              <div class="history-controls">
+                <button class="map-button icon-only" id="history-play" type="button" aria-label="Play history" disabled><span data-icon="play"></span></button>
+                <output id="history-timestamp" for="history-time" aria-live="off"></output>
+                <button class="map-button" id="history-live" type="button">Back to live</button>
+              </div>
+              <input id="history-time" type="range" step="any" aria-label="Vessel history time" disabled hidden>
+              <p id="history-status" role="status"></p>
+              <p id="history-attribution" hidden>Contains information from the <a href="https://openwaters.io/ais/#license" target="_blank" rel="noopener">Open Waters AIS volunteer database</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Positions are estimated between nearby reports.</p>
+            </section>
+          </div>
 
           <div class="map-key" aria-label="Map legend">
             <span><i class="dot underway"></i> Underway</span>

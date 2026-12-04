@@ -202,7 +202,18 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .marker.is-selected { z-index: 1; --marker-size: 28px; }
 .marker.is-selected .marker-symbol { background: #153f6d; box-shadow: 0 0 0 3px #daeaff, 0 2px 6px #173c6277; }
 .marker:hover .marker-symbol { filter: brightness(1.1); }
-.vessel-card { position: absolute; left: 17px; bottom: 24px; width: min(340px, calc(100% - 34px)); z-index: 2; padding: 13px 14px 11px; background: var(--control-surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 5px 20px #173c6230; }
+.map-bottom-controls { position: absolute; left: 17px; bottom: 24px; width: min(430px, calc(100% - 34px)); z-index: 2; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.vessel-card, .position-history { background: var(--control-surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 5px 20px #173c6230; pointer-events: auto; }
+.vessel-card { width: min(340px, 100%); padding: 13px 14px 11px; }
+.position-history { padding: 8px 10px; }
+.history-controls { display: flex; align-items: center; gap: 8px; }
+.history-controls .map-button { min-height: 36px; height: auto; flex-shrink: 0; }
+.history-controls output { flex: 1; font-size: .875rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+#history-time { display: block; width: 100%; height: 24px; margin: 4px 0; accent-color: var(--accent); }
+#history-status, #history-attribution { color: var(--muted); font-size: .75rem; line-height: 1.35; }
+#history-status:empty { display: none; }
+#history-attribution a { color: var(--accent-ink); }
+.chart-panel:has(.position-history:not([hidden])) .map-key { display: none; }
 .card-top { display: grid; grid-template-columns: 38px minmax(0, 1fr) 25px; gap: 9px; align-items: center; }
 .card-avatar { display: grid; place-items: center; height: 38px; width: 38px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); }
 .card-avatar svg { width: 21px; height: 21px; }
@@ -269,12 +280,15 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .fleet-list { min-height: min(120px, 24dvh); overscroll-behavior-y: contain; }
   .fleet-top { padding-top: 17px; }
   .map-toolbar { display: none; }
+  #history-toggle .history-toggle-label { display: none; }
   .map-options-header .map-button { width: 44px; height: 44px; }
   .maplibregl-ctrl-top-right, #desktop-map-controls { display: none; }
   .maplibregl-ctrl-bottom-right { right: var(--map-gutter-right); bottom: max(3px, env(safe-area-inset-bottom)); }
   .map-options-dialog { inset: calc(var(--header-height) + 8px) var(--map-gutter-right) auto auto; margin: 0; max-height: calc(100% - var(--header-height) - 16px - env(safe-area-inset-bottom)); }
   .map-options-zoom { display: flex; }
-  .vessel-card { bottom: var(--map-card-bottom); left: var(--map-gutter-left); width: min(340px, calc(100% - 24px)); max-height: min(225px, max(50px, calc(100% - var(--planner-depth, 0px) - var(--map-card-bottom) - 10px))); overflow-y: auto; }
+  .map-bottom-controls { bottom: var(--map-card-bottom); left: var(--map-gutter-left); width: min(430px, calc(100% - var(--map-gutter-left) - 12px)); max-height: max(50px, calc(100% - var(--planner-depth, 0px) - var(--map-card-bottom) - 10px)); }
+  .vessel-card { min-height: 0; max-height: 225px; overflow-y: auto; }
+  .position-history { flex: 0 0 auto; }
   .map-key { display: none; }
   .region-select select { width: 125px; padding-inline: 30px 22px; }
 }

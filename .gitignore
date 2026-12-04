@@ -10,6 +10,7 @@ dist/
 .dev.vars.*
 .wrangler/
 wrangler.history.local.jsonc
+wrangler.playback.local.jsonc
 
 # Local sailing history and development files
 /data/observed-sailings.sqlite*

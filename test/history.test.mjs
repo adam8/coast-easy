@@ -6,6 +6,8 @@ import worker from '../cloudflare/history-worker.mjs';
 import { historicPosition, historicSailings } from '../cloudflare/history-sources.mjs';
 import { pruneHistory, writePositions, writeSailings } from '../cloudflare/history-store.mjs';
 import { decodeConditions } from '../public/sailings.js';
+import { vesselHistory } from '../cloudflare/vessel-history.mjs';
+import { historyReports, historyTracks } from '../public/vessel-history.js';
 
 const now = Date.parse('2026-12-03T08:05:00Z');
 const minute = 60_000;
@@ -36,7 +38,10 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('../cloudflare/migrations/0001_history.sql', import.meta.url), 'utf8'));
   const db = {
     prepare(sql) {
-      return { bind: (...values) => ({ run: () => ({ meta: sqlite.prepare(sql).run(...values) }) }) };
+      return { bind: (...values) => ({
+        run: () => ({ meta: sqlite.prepare(sql).run(...values) }),
+        all: () => ({ results: sqlite.prepare(sql).all(...values) }),
+      }) };
     },
     async batch(statements) {
       sqlite.exec('BEGIN');
@@ -58,6 +63,43 @@ test('archive actual licensed fixes with their original offset timestamp and raw
   assert.equal(position.lat, event.message.Latitude);
   assert.equal(position.heading, null);
   assert.equal(position.source, 'open-waters:udp:volunteer');
+});
+
+test('serve only recent eligible positions through a local archive binding', async (t) => {
+  const { db } = database(t);
+  await writePositions(db, [
+    { ...position, time: now - 119 * minute },
+    { ...position, time: now - 121 * minute },
+    { ...position, time: now + minute },
+    { ...position, time: now - minute, source: 'aisstream' },
+  ]);
+  const path = '/api/vessel-history';
+  const local = new Request('http://127.0.0.1:8787' + path);
+  assert.equal((await vesselHistory(new Request('https://coasteasy.com' + path), db, now)).status, 404);
+  assert.equal((await vesselHistory(local, undefined, now)).status, 404);
+  assert.equal((await vesselHistory(new Request(local, { method: 'HEAD' }), db, now)).status, 204);
+  const response = await vesselHistory(local, db, now);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const data = await response.json();
+  assert.equal(data.start, now - 120 * minute);
+  assert.deepEqual(data.positions.map(({ time }) => time), [now - 119 * minute]);
+});
+
+test('scrub vessels together and leave gaps beyond the interpolation limit', () => {
+  const point = { id: 'ORCA', time: now, lat: 49, lon: -124, speed: 10, course: 90 };
+  const tracks = historyTracks([
+    { ...point, time: now + 5 * minute, lat: 49.1 },
+    point,
+    { ...point, time: now + 20 * minute, lat: 49.2 },
+    { ...point, id: 'ISKY', time: now + 2 * minute },
+  ]);
+  assert.equal(historyReports(tracks, now - 1).size, 0);
+  const frame = historyReports(tracks, now + 2.5 * minute);
+  assert.equal(frame.get('ORCA').position.lat, 49.05);
+  assert.equal(frame.get('ORCA').position.time, now);
+  assert(frame.has('ISKY'));
+  assert(!historyReports(tracks, now + 10 * minute).has('ORCA'));
+  assert.equal(historyReports(tracks, now + 20 * minute).get('ORCA').position.lat, 49.2);
 });
 
 test('reject stale, future, simulated, unauthorized and positionless reports', () => {

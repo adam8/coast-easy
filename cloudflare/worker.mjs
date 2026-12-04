@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { aisStreamUrl, eventFrame, recordPosition, subscription } from '../ais-feed.mjs';
 import fleet from '../data/fleet.json';
+import { vesselHistory } from './vessel-history.mjs';
 
 const vesselsByMmsi = new Map(fleet.filter(({ mmsi }) => mmsi).map((vessel) => [vessel.mmsi, vessel]));
 const decoder = new TextDecoder();
@@ -169,6 +170,7 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
+    if (pathname === '/api/vessel-history') return vesselHistory(request, env.HISTORY);
     const live = Boolean(env.AISSTREAM_API_KEY?.trim());
     if (pathname === '/api/bootstrap' && !live) return bootstrap(request.method, 'replay', 'replay', []);
     if (live && pathname === '/api/events' && request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {

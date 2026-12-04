@@ -5,6 +5,7 @@ import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from 
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
 import { directions, terminals } from './sailings.js';
 import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
+import { setupVesselHistory } from './vessel-history.js';
 
 const byId = (id) => document.getElementById(id);
 const fleetList = byId('fleet-list');
@@ -114,6 +115,7 @@ let layoutFrame = 0;
 let drawerExit;
 let drawerEntry;
 let drawerDrag;
+let historyFrame;
 
 try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; } catch { /* The map also works without storage. */ }
 
@@ -147,12 +149,13 @@ window.addEventListener('appinstalled', () => {
 
 function statusFor(position) {
   if (!position) return 'waiting';
-  if (state.mode === 'live' && state.now - position.time > 5 * minute) return 'stale';
+  if (!historyFrame && state.mode === 'live' && state.now - position.time > 5 * minute) return 'stale';
   if (position.speed === null) return 'reporting';
   return position.speed > 1 ? 'underway' : 'still';
 }
 
 function reportFor(id) {
+  if (historyFrame) return historyFrame.reports.get(id);
   const primary = state.reports.get(id);
   const supplemental = supplementalReports.get(id);
   if (!supplemental || state.now - supplemental.position.time > supplementalMaxAge) return primary;
@@ -165,7 +168,7 @@ function statusLabel(status) {
 }
 
 function elapsedLabel(time) {
-  const seconds = Math.max(0, Math.floor((state.now - time) / 1000));
+  const seconds = Math.max(0, Math.floor(((historyFrame?.time ?? state.now) - time) / 1000));
   if (seconds < 10) return 'Just now';
   if (seconds < 60) return seconds + 's ago';
   if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago';
@@ -243,6 +246,14 @@ function renderFleet() {
 }
 
 function renderFeed() {
+  if (historyFrame) {
+    feedBadge.dataset.feed = 'history';
+    byId('feed-label').textContent = 'Vessel history';
+    byId('compact-feed-label').textContent = 'History';
+    byId('replay-toggle').hidden = true;
+    byId('fleet-source').textContent = 'Recorded positions from Open Waters AIS';
+    return;
+  }
   const status = state.offline ? 'offline' : state.feed;
   feedBadge.dataset.feed = status;
   byId('feed-label').textContent = feedLabels[status] ?? 'Connecting';
@@ -311,7 +322,9 @@ function renderDetails() {
   byId('vessel-route').textContent = report?.supplemental ? routeLabel + ' · Open Waters AIS' : routeLabel;
   byId('vessel-speed').textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
   byId('vessel-course').textContent = direction(position?.course ?? position?.heading);
-  byId('vessel-seen').textContent = position ? elapsedLabel(position.time) : 'Awaiting';
+  byId('vessel-seen').textContent = position ? elapsedLabel(position.time) : historyFrame ? 'No report' : 'Awaiting';
+  speedChart.closest('.chart-area').hidden = Boolean(historyFrame);
+  if (historyFrame) return;
   byId('chart-window').textContent = state.mode === 'live' ? '15 min before last report' : '15 min';
   renderSpeed(report);
 }
@@ -489,6 +502,7 @@ function positionMarker(vessel, position, status) {
 }
 
 function wakeFeatures() {
+  if (historyFrame) return emptyFeatures;
   const features = [];
   for (const vessel of state.fleet) {
     const report = reportFor(vessel.id);
@@ -523,7 +537,7 @@ function renderMap() {
   }
   updateVesselMarkerScales();
   map.getSource('wakes')?.setData(wakeFeatures());
-  const route = state.reports.get(state.selected)?.route;
+  const route = reportFor(state.selected)?.route;
   map.setFilter('route-selected', ['==', ['get', 'id'], route?.id ?? '']);
 }
 
@@ -897,6 +911,12 @@ function initMap() {
 }
 
 showSailings(updateSailingMap);
+setupVesselHistory((frame) => {
+  const changedMode = Boolean(historyFrame) !== Boolean(frame);
+  historyFrame = frame;
+  if (changedMode) renderFeed();
+  queueRender();
+});
 
 function loadSnapshot(snapshot) {
   state.feed = snapshot.feed;

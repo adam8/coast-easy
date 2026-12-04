@@ -1,10 +1,11 @@
 /* global self, caches */
-const cacheName = 'coast-easy-shell-v77';
+const cacheName = 'coast-easy-shell-v78';
 const assets = new Map([
   ['/', /text\/html/i],
   ['/app.js', /javascript/i],
   ['/open-waters.js', /javascript/i],
   ['/report-cache.js', /javascript/i],
+  ['/vessel-history.js', /javascript/i],
   ['/demo.js', /javascript/i],
   ['/icons.js', /javascript/i],
   ['/style.css', /text\/css/i],

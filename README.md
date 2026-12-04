@@ -74,7 +74,13 @@ npx wrangler d1 migrations apply HISTORY --remote --config wrangler.history.loca
 npx wrangler deploy --config wrangler.history.local.jsonc
 ```
 
-Set retention and polling cadence in the deployment config. The cron expression controls both collectors. If you already made a deployment copy, update its cron to `*/5 * * * *` and set `HISTORY_SAILINGS_AUTHORIZED` to `true` before redeploying. The database is bound as `HISTORY`. Apply migrations before deploying changes that depend on them. The Worker has no public route or history endpoint. Check its Cron Trigger and Recent Events in Cloudflare after deployment.
+Set retention and polling cadence in the deployment config. The cron expression controls both collectors. If you already made a deployment copy, update its cron to `*/5 * * * *` and set `HISTORY_SAILINGS_AUTHORIZED` to `true` before redeploying. The database is bound as `HISTORY`. Apply migrations before deploying changes that depend on them. The scheduled Worker has no public route. Check its Cron Trigger and Recent Events in Cloudflare after deployment.
+
+### Preview vessel playback
+
+With Wrangler signed in and the database ID set in `wrangler.history.local.jsonc`, run `npm run preview:history` and open `http://127.0.0.1:8787` on the machine running Wrangler. The preview binds the remote archive to a local copy of the map Worker. The history button next to the map controls opens a shared timeline for the last two hours, ending at the latest recorded fix. Play advances two minutes per second. The map estimates positions between fixes up to eight minutes apart and leaves longer gaps visible. **Back to live** restores the current feed.
+
+The history endpoint is available only in a loopback preview with the D1 binding. The generated `wrangler.playback.local.jsonc` is ignored by Git, and the main deployment config omits the archive binding. Playback loads positions on demand and keeps them in memory. For an isolated D1 preview, run the local migrations, then run `node scripts/configure-history-preview.mjs --local` and `npx wrangler dev --ip 127.0.0.1 --config wrangler.playback.local.jsonc`.
 
 ### Verify with no browsers connected
 
