@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, supplementalPosition } from './open-waters.js';
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
-import { terminals } from './sailings.js';
+import { directions, terminals } from './sailings.js';
 import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
 
 const byId = (id) => document.getElementById(id);
@@ -44,7 +44,8 @@ const compactLayout = matchMedia('(max-width: 710px), (max-width: 950px) and (ma
 const sidePlanner = matchMedia('(min-width: 640px) and (max-width: 950px) and (max-height: 500px)');
 const minute = 60_000;
 const mapTerminalNames = { CMX: 'Little River', PWR: 'Westview' };
-const mapTerminalCodes = new Map(Object.entries(terminals).map(([code, name]) => [mapTerminalNames[code] ?? name, code]));
+const mapTerminalName = (code) => mapTerminalNames[code] ?? terminals[code];
+const mapTerminalCodes = new Map(Object.keys(terminals).map((code) => [mapTerminalName(code), code]));
 const terminalPointLayers = ['terminal-points', 'planned-terminal-points'];
 const terminalLayers = [...terminalPointLayers, 'terminal-labels', 'planned-terminal-labels'];
 const regions = {
@@ -366,8 +367,9 @@ function activateTerminal(terminal) {
   const name = terminal.properties.name;
   const port = mapTerminalCodes.get(name);
   if (port) {
+    const previousPorts = tripPorts;
     chooseMapPort(port);
-    if (!plannedCrossing) cameraFocus = null;
+    if (tripPorts === previousPorts) focusPlan();
     return;
   }
   openTerminalPopup(new maplibregl.Popup({ offset: 6, closeButton: false })
@@ -554,15 +556,16 @@ function fitRegion(animated = false) {
   });
 }
 
-function findPlannedCrossing() {
-  if (!geography || !tripPorts) return null;
-  const { from, to } = tripPorts;
-  if (!from || !to) return null;
+function terminalPoint(name) {
+  return geography.terminals.features.find(({ properties }) => properties.name === name)?.geometry.coordinates;
+}
+
+function findCrossing(from, to) {
+  if (!geography || !from || !to) return null;
   const route = geography.routes.features.find(({ properties }) =>
     (properties.from === from && properties.to === to) || (properties.from === to && properties.to === from));
   if (!route) return null;
-  const [origin, destination] = [from, to].map((name) =>
-    geography.terminals.features.find(({ properties }) => properties.name === name)?.geometry.coordinates);
+  const [origin, destination] = [from, to].map(terminalPoint);
   const lines = route.geometry.coordinates;
   if (!origin || !destination || lines.length === 1) return { type: 'LineString', coordinates: lines[0] };
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -574,21 +577,49 @@ function findPlannedCrossing() {
   return { type: 'LineString', coordinates };
 }
 
-function fitPlannedCrossing() {
-  if (!map || !plannedCrossing) return;
-  cameraFocus = 'crossing';
+function planPoints() {
+  if (!geography || !tripPorts) return [];
+  const { from, to } = tripPorts;
+  if (from && to) return [terminalPoint(from), terminalPoint(to), ...(plannedCrossing?.coordinates ?? [])].filter(Boolean);
+
+  const terminal = from ?? to;
+  const port = mapTerminalCodes.get(terminal);
+  if (!port) return [];
+  const points = [terminalPoint(terminal)];
+  for (const direction of Object.values(directions)) {
+    if ((from ? direction.from : direction.to) !== port) continue;
+    const other = mapTerminalName(from ? direction.to : direction.from);
+    points.push(terminalPoint(other), ...(findCrossing(terminal, other)?.coordinates ?? []));
+  }
+  return points.filter(Boolean);
+}
+
+function fitPlan() {
+  if (!map) return false;
+  const points = planPoints();
+  if (!points.length) return false;
+  cameraFocus = 'plan';
   const bounds = new maplibregl.LngLatBounds();
-  for (const point of plannedCrossing.coordinates) bounds.extend(point);
+  for (const point of points) bounds.extend(point);
   map.fitBounds(bounds, {
     padding: compactLayout.matches ? compactMapPadding() : { top: 82, right: 56, bottom: 69, left: 38 },
     duration: 0,
     maxZoom: 10,
   });
+  return true;
+}
+
+function focusPlan() {
+  if (compactLayout.matches) {
+    cameraFocus = 'plan';
+    updateMapLayout();
+  } else {
+    fitPlan();
+  }
 }
 
 function fitMap() {
-  if (plannedCrossing) fitPlannedCrossing();
-  else fitRegion();
+  if (!fitPlan()) fitRegion();
 }
 
 function updateMapLayout() {
@@ -601,28 +632,25 @@ function updateMapLayout() {
     mapContainer.parentElement.style.setProperty('--planner-depth', Math.max(0, depth) + 'px');
     if (!map || !cameraFocus) return;
     map.resize();
-    if (cameraFocus === 'crossing' && plannedCrossing) fitPlannedCrossing();
-    else fitRegion();
+    if (cameraFocus === 'plan') fitPlan();
+    else if (cameraFocus === 'region') fitRegion();
   });
 }
 
 function updateSailingMap({ from, to, summary }) {
   if (sailingSummary.textContent !== summary) sailingSummary.textContent = summary;
   sailingSummary.hidden = !summary;
-  const [origin, destination] = [from, to].map((port) => mapTerminalNames[port] ?? terminals[port]);
+  const [origin, destination] = [from, to].map(mapTerminalName);
   if (origin !== tripPorts?.from || destination !== tripPorts?.to) {
     terminalPopup?.remove();
     tripPorts = { from: origin, to: destination };
-    plannedCrossing = findPlannedCrossing();
+    plannedCrossing = findCrossing(origin, destination);
     const crossing = byId('map-crossing');
     crossing.textContent = from && to ? `${terminals[from]} → ${terminals[to]}` : '';
     crossing.hidden = !from || !to;
     updateCrossingLayers();
-    if (plannedCrossing && compactLayout.matches) {
-      cameraFocus = 'crossing';
-      updateMapLayout();
-    } else if (plannedCrossing) fitPlannedCrossing();
-    else if (cameraFocus === 'crossing') cameraFocus = null;
+    if (origin || destination) focusPlan();
+    else if (cameraFocus === 'plan') cameraFocus = null;
   }
 }
 
@@ -1302,7 +1330,7 @@ try {
   const saved = loadReports();
   const snapshot = backend?.value ?? bundled.value;
   geography = routes;
-  plannedCrossing = findPlannedCrossing();
+  plannedCrossing = findCrossing(tripPorts?.from, tripPorts?.to);
   state.mode = backend ? snapshot.mode : (saved ? 'live' : 'replay');
   state.offline = !navigator.onLine || bundled.offline;
   if (state.mode === 'live') state.reports = new Map((saved ?? []).map((report) => [report.id, report]));

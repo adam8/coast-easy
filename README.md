@@ -33,7 +33,7 @@ The Node server polls conditions every minute and keeps up to 30 days of departu
 
 Routes and terminal coordinates come from the [BC Ferries GTFS feed](https://www.transit.land/feeds/f-c0-bcferries~bc~ca) dated November 11, 2026. The basemap uses [OpenFreeMap](https://openfreemap.org/), OpenMapTiles and OpenStreetMap data. The fallback coastline uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
 
-On phones, the sailing planner floats over the chart. **Recenter map** fits the planned crossing when one is selected. **Map options** contains zoom controls, the region picker, and a toggle for other ferry routes.
+On phones, the sailing planner floats over the chart. Select a port to frame it and its available crossings on the map. Selecting both ports frames the chosen crossing. **Recenter map** returns to that view. **Map options** contains zoom controls, the region picker, and a toggle for other ferry routes.
 
 Choose **Salish Sea (Protomaps pilot)** under **Map options** to try the regional basemap. The pilot covers the major crossings from zoom 0 through 12. **Download Salish Sea map** saves the 15.4 MB archive on the current device. The app renders the pilot labels locally and can reopen the saved map offline.
 
