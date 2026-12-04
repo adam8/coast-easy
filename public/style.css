@@ -209,7 +209,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .map-bottom-controls { position: absolute; left: 17px; bottom: 24px; width: min(430px, calc(100% - 34px)); z-index: 2; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .sheet-grip { display: none; }
 .vessel-card, .position-history { background: var(--control-surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 5px 20px #173c6230; pointer-events: auto; }
-.vessel-card { width: min(340px, 100%); padding: 13px 14px 11px; }
+.vessel-card { width: min(340px, 100%); padding: 9px 14px 8px; }
 .position-history { padding: 8px 10px; }
 .history-controls { display: flex; align-items: center; gap: 8px; }
 .history-controls .map-button { min-height: 36px; height: auto; flex-shrink: 0; }
@@ -225,17 +225,19 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .card-avatar img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .card-avatar svg { width: 21px; height: 21px; }
 .card-top h2 { font-size: 1rem; font-weight: 800; letter-spacing: -.026em; }
-.card-top p { padding-top: 3px; color: var(--muted); font-size: .795rem; line-height: 1.25; }
+.card-top p { color: var(--muted); font-size: .795rem; line-height: 1.25; }
 .dismiss { justify-self: end; width: 25px; height: 25px; border: 0; background: transparent; color: var(--muted); border-radius: 5px; }
 .dismiss:hover { background: var(--accent-soft); }
 .dismiss svg { width: 16px; height: 16px; }
-.card-readings { display: grid; grid-template-columns: .92fr .9fr 1fr; padding: 10px 0; margin-top: 11px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.card-readings div + div { padding-left: 10px; border-left: 1px solid var(--line); }
-.card-readings span { display: block; color: var(--muted); font-size: .78rem; }
-.card-readings strong { display: block; margin-top: 3px; font-size: .96rem; font-variant-numeric: tabular-nums; }
-.chart-area { padding-top: 8px; }
-.chart-caption { display: flex; justify-content: space-between; font-size: .76rem; font-weight: 700; color: var(--muted); }
-#speed-chart { width: 100%; height: 37px; display: block; margin-top: 3px; }
+.card-readings { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding-top: 5px; margin-top: 5px; border-top: 1px solid var(--line); }
+.card-readings > div { display: flex; align-items: baseline; gap: 4px; }
+.card-readings span { color: var(--muted); font-size: .75rem; }
+.card-readings strong { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.chart-area { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 8px; padding-top: 4px; }
+.chart-caption { color: var(--muted); font-size: .75rem; font-weight: 700; line-height: 1.2; }
+.chart-caption span { display: block; }
+.chart-caption span + span { font-weight: 500; }
+#speed-chart { width: 100%; height: 37px; display: block; }
 .map-key { position: absolute; bottom: 27px; right: 17px; z-index: 1; display: flex; flex-wrap: wrap; gap: 7px 13px; background: #f8fbffeb; border: 1px solid var(--line); color: var(--muted); box-shadow: 0 2px 8px #203e5b14; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: .75rem; }
 .map-key span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .key-dash { width: 13px; border-top: 2px dashed #527796; }
@@ -311,6 +313,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .map-bottom-controls:has(.vessel-card:not([hidden])) .position-history { flex-shrink: 1; }
   .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
+  .vessel-card .sheet-grip { height: 18px; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
   .vessel-card .card-top { grid-template-columns: auto minmax(0, 1fr) 44px; }
   .vessel-card .dismiss { width: 44px; height: 44px; }
