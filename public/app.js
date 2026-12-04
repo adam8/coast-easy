@@ -322,12 +322,38 @@ function filteredMarkers(vessel, report) {
   return filter && search;
 }
 
-function updateVesselMarkerScale() {
+function updateVesselMarkerScales() {
+  const vessels = [];
+  for (const { marker, element } of markers.values()) {
+    if (element.isConnected) vessels.push({ element, point: map.project(marker.getLngLat()) });
+  }
+  if (!vessels.length) return;
+
   const zoom = map.getZoom();
   const overviewProgress = Math.max(0, Math.min(1, (zoom - 5) / (9 - 5)));
   const closeProgress = Math.max(0, Math.min(1, (zoom - 9) / (12 - 9)));
-  const scale = .4 + overviewProgress * .6 + closeProgress * .15;
-  map.getCanvasContainer().style.setProperty('--vessel-marker-scale', String(scale));
+  const zoomScale = .44 + overviewProgress * .44 + closeProgress * .12;
+  const terminals = geography.terminals.features.map(({ geometry }) => map.project(geometry.coordinates));
+  const vesselRadius = 34;
+  const terminalRadius = 28;
+
+  // Use screen distances so zooming in gives closely spaced vessels room to grow.
+  for (const vessel of vessels) {
+    let vesselDistance = vesselRadius;
+    let terminalDistance = terminalRadius;
+    for (const other of vessels) {
+      if (other !== vessel) vesselDistance = Math.min(vesselDistance, vessel.point.dist(other.point));
+    }
+    for (const terminal of terminals) {
+      terminalDistance = Math.min(terminalDistance, vessel.point.dist(terminal));
+    }
+    const spacingScale = .7 + .3 * vesselDistance / vesselRadius;
+    const terminalScale = .72 + .28 * terminalDistance / terminalRadius;
+    const scale = Math.max(.4, zoomScale * spacingScale * terminalScale).toFixed(3);
+    if (vessel.element.style.getPropertyValue('--vessel-marker-scale') !== scale) {
+      vessel.element.style.setProperty('--vessel-marker-scale', scale);
+    }
+  }
 }
 
 function closestTerminal(features, point, maxDistance = Infinity) {
@@ -495,6 +521,7 @@ function renderMap() {
       markers.get(vessel.id)?.marker.remove();
     }
   }
+  updateVesselMarkerScales();
   map.getSource('wakes')?.setData(wakeFeatures());
   const route = state.reports.get(state.selected)?.route;
   map.setFilter('route-selected', ['==', ['get', 'id'], route?.id ?? '']);
@@ -851,9 +878,8 @@ function initMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   mapAttribution = mapContainer.querySelector('.maplibregl-ctrl-attrib');
   if (mapAttribution) mapLayoutObserver.observe(mapAttribution);
-  map.on('zoom', updateVesselMarkerScale);
+  map.on('zoom', updateVesselMarkerScales);
   fitMap();
-  updateVesselMarkerScale();
   map.on('movestart', (event) => { if (event.originalEvent) cameraFocus = null; });
   map.on('error', (event) => {
     if (activeBasemap.startsWith('salish') && event.sourceId === 'salish') useFallbackMap();
