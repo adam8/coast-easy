@@ -16,6 +16,8 @@
   display: grid;
   place-content: center;
   gap: 4px;
+  contain: size;
+  overflow: hidden;
   padding: 8px;
   border: 1px solid var(--control-border);
   border-radius: 12px;
@@ -23,6 +25,18 @@
   color: var(--accent-ink);
   text-align: center;
   font-weight: 750;
+}
+.route-preview-times { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+.route-preview-times:empty { display: none; }
+.route-preview-times .trip-pill-times {
+  display: grid;
+  padding: 4px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control-surface);
+  font-size: .8125rem;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 .trip-settings,
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }

@@ -116,7 +116,12 @@ function makeRoutePreview(direction) {
   card.type = 'button';
   card.tabIndex = -1;
   card.dataset.direction = direction;
-  card.append(element('span', terminals[from]), element('span', '→ ' + terminals[to]));
+  card.setAttribute('aria-label', `${terminals[from]} to ${terminals[to]}`);
+  card.append(
+    element('span', terminals[from]),
+    element('span', '→ ' + terminals[to]),
+    element('span', '', 'route-preview-times'),
+  );
   return card;
 }
 
@@ -185,6 +190,29 @@ function arrivalLabel(trip) {
   return trip.approximate ? 'Approx. arrival' : 'Scheduled arrival';
 }
 
+function makeSailingTimes(departure, arrival, arrivalDay) {
+  const times = element('span', '', 'trip-pill-times');
+  times.append(element('span', departure), ' ', element('span', `→ ${arrival}`));
+  if (arrivalDay) times.append(' ', element('span', `· ${arrivalDay}`));
+  return times;
+}
+
+function hasRouteUpdates(direction) {
+  return navigator.onLine && updatedRoutes.has(direction);
+}
+
+function renderRoutePreviewTimes(date, now, validDate) {
+  for (const preview of routeCards.querySelectorAll('.route-preview')) {
+    const { direction } = preview.dataset;
+    const trips = validDate ? timetable(schedule, direction, date, conditions, now, hasRouteUpdates(direction)) : [];
+    const upcoming = trips.filter((trip) => trip.selectable).slice(0, 2);
+    const times = preview.querySelector('.route-preview-times');
+    times.replaceChildren(...upcoming.map((trip) => makeSailingTimes(
+      clock(trip.scheduled), clock(trip.arrival), dateOf(trip.arrival) === date ? '' : shortDate(trip.arrival),
+    )));
+  }
+}
+
 function makePill(trip, date, selected) {
   const pill = element('button', '', 'trip-pill');
   const departure = clock(trip.scheduled);
@@ -197,10 +225,7 @@ function makePill(trip, date, selected) {
   pill.dataset.departure = String(trip.scheduled);
   pill.setAttribute('aria-pressed', String(selected));
   pill.setAttribute('aria-label', `Departs ${departure}, arrives ${arrival}${arrivalDay ? ' · ' + arrivalDay : ''}${details ? ', ' + details : ''}`);
-  const times = element('span', '', 'trip-pill-times');
-  times.append(element('span', departure), ' ', element('span', `→ ${arrival}`));
-  if (arrivalDay) times.append(' ', element('span', `· ${arrivalDay}`));
-  pill.append(times);
+  pill.append(makeSailingTimes(departure, arrival, arrivalDay));
   if (details) pill.append(element('span', details, 'trip-pill-status'));
   return pill;
 }
@@ -318,13 +343,14 @@ function render() {
   const date = dateInput.value;
   const start = midnight(date);
   const now = Date.now();
-  const online = navigator.onLine && updatedRoutes.has(direction);
+  const online = hasRouteUpdates(direction);
   const oneWay = Boolean(route && !directions[toInput.value + fromInput.value]);
   swapPorts.disabled = !route || oneWay;
   bidirectionalArrow.hidden = oneWay;
   oneWayArrow.hidden = !oneWay;
   renderDate(date, start);
   const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
+  renderRoutePreviewTimes(date, now, validDate);
   const trips = route && validDate ? timetable(schedule, direction, date, conditions, now, online) : [];
   const chosen = trips.find((trip) => trip.selectable && trip.scheduled === preferredDeparture)
     ?? trips.find((trip) => trip.selectable);
