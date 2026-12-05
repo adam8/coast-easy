@@ -24,7 +24,7 @@
 .trip-date-field:has(> .trip-date-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .trip-date-weekday, .trip-date-input, .trip-port-field { color: var(--accent-ink); font-size: .9375rem; font-weight: 800; }
 .trip-settings label { font-size: .875rem; font-weight: 800; color: var(--accent-ink); }
-.trip-ports { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 6px; max-width: 32rem; padding-block: 4px; }
+.trip-ports { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 6px; max-width: 32rem; padding-block: 4px; }
 .trip-port-field { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding-inline: 8px; border-radius: 7px; text-align: center; line-height: 1.25; }
 .trip-settings .trip-port-label { color: var(--muted); font-size: .625rem; font-weight: 700; line-height: 1; }
 .trip-port-field:not(:has(select option:checked:not([value=""]))) { box-shadow: inset 0 0 0 1px var(--control-border); }
@@ -36,7 +36,7 @@
 .trip-swap:hover:not(:disabled), .trip-swap:active:not(:disabled) { color: var(--accent); }
 .trip-swap:disabled, .trip-port-field:has(> select:disabled) { opacity: .55; }
 .trip-ports :disabled { cursor: default; }
-.trip-swap svg { display: block; width: 20px; height: 20px; }
+.trip-swap svg { display: block; width: 16px; height: 20px; }
 .trip-date-input { -webkit-appearance: none; appearance: none; width: 7rem; min-width: 0; max-width: 100%; height: 42px; padding: 0; border: 0; background: transparent; text-align: start; }
 .trip-date-input:focus-visible { outline: none; }
 .trip-date-input::-webkit-date-and-time-value { display: grid; align-content: center; height: 100%; min-width: 0; margin: 0; text-align: start; }
