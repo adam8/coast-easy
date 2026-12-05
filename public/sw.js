@@ -1,5 +1,5 @@
 /* global self, caches */
-const cacheName = 'coast-easy-shell-v116';
+const cacheName = 'coast-easy-shell-v117';
 const vesselPhotoPath = /^\/vessels\/[A-Z0-9]+\.webp$/;
 const vesselPhotoCache = 'coast-easy-vessel-photos-v1';
 const assets = new Map([

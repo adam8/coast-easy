@@ -37,6 +37,7 @@
   -webkit-mask-image: var(--strip-edge-fade);
   mask-image: var(--strip-edge-fade);
 }
+.trip-pills { --strip-edge-fade: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 30%)); }
 .trip-date-field, .trip-date-neighbor {
   --date-selection-progress: 0;
   position: relative;
