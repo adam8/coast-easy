@@ -648,15 +648,37 @@ function bindCardControls(card) {
 
   const chooseDate = (button) => {
     if (card !== activeCard || !button || button.hidden) return;
+    let previous;
+    if (!reducedMotion.matches) {
+      const bounds = button.getBoundingClientRect();
+      previous = button.cloneNode(true);
+      previous.removeAttribute('id');
+      previous.setAttribute('aria-hidden', 'true');
+      previous.style.cssText = `position:fixed; left:${bounds.left}px; top:${bounds.top}px; width:${bounds.width}px; height:${bounds.height}px; margin:0; z-index:100; pointer-events:none;`;
+      document.body.append(previous);
+    }
     dateInput.value = button.dataset.date;
     editPlan();
+    if (previous) {
+      dateField.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      const fade = previous.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out' });
+      fade.finished.finally(() => previous.remove());
+    }
   };
-  dateStrip.addEventListener('click', (event) => chooseDate(event.target.closest('.trip-date-neighbor')));
+  const moveToDate = (button) => {
+    if (!button || button.hidden || card !== activeCard) return;
+    if (reducedMotion.matches) {
+      chooseDate(button);
+      return;
+    }
+    dateStrip.scrollBy({ left: centerOffset(dateStrip, button), behavior: 'smooth' });
+  };
+  dateStrip.addEventListener('click', (event) => moveToDate(event.target.closest('.trip-date-neighbor')));
   dateStrip.addEventListener('keydown', (event) => {
     if (event.target !== dateStrip || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     const step = event.key === 'ArrowLeft' ? -1 : 1;
-    chooseDate(dateStrip.querySelector(`[data-step="${step}"]`));
+    moveToDate(dateStrip.querySelector(`[data-step="${step}"]`));
   });
   onScrollSettled(dateStrip, () => {
     if (card !== activeCard) return;
