@@ -19,11 +19,12 @@
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .trip-settings { padding: 4px 13px 10px; }
 .map-section h2 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.04em; font-size: 1.25rem; }
-.trip-date-row { width: min(100%, 312px); min-width: 0; margin-inline: auto; padding-block: 4px; }
+.trip-date-row { container-type: inline-size; width: min(100%, 312px); min-width: 0; margin-inline: auto; padding-block: 4px; }
 .trip-date-strip {
+  --date-peek: clamp(28px, calc((100cqi - 176px) / 2), 43px);
   display: flex;
   gap: 5px;
-  padding: 2px clamp(28px, calc((100% - 176px) / 2), 43px);
+  padding: 2px var(--date-peek);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   overflow-anchor: none;
@@ -59,7 +60,15 @@
   pointer-events: none;
 }
 .trip-date-neighbor > span { position: relative; }
-.trip-date-neighbor[data-step="-1"] { justify-content: end; }
+.trip-date-neighbor[data-step^="-"] { justify-content: end; }
+.trip-date-strip > .trip-date-lookahead {
+  flex-basis: calc(var(--date-peek) - 5px);
+  overflow: hidden;
+  scroll-snap-align: none;
+}
+/* The extra previews fill the end padding without extending the swipe range. */
+.trip-date-lookahead[data-step="-2"] { margin-inline-start: calc(-1 * var(--date-peek)); }
+.trip-date-lookahead[data-step="2"] { margin-inline-end: calc(-1 * var(--date-peek)); }
 .trip-date-short { display: grid; justify-items: center; opacity: calc(1 - clamp(0, (var(--date-selection-progress, 0) - .15) * 3, 1)); }
 .trip-date-short span + span { font-size: .875rem; font-weight: 750; }
 .trip-date-neighbor > .trip-date-full {
