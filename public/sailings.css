@@ -19,9 +19,38 @@
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .trip-settings { padding: 4px 13px 10px; }
 .map-section h2 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.04em; font-size: 1.25rem; }
-.trip-date-row { display: flex; justify-content: center; padding-block: 4px; }
+.trip-date-row { width: min(100%, 312px); min-width: 0; margin-inline: auto; padding-block: 4px; }
+.trip-date-strip {
+  display: flex;
+  gap: 5px;
+  padding: 2px clamp(28px, calc((100% - 176px) / 2), 43px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  overflow-anchor: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.trip-date-strip > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.trip-date-neighbor {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  justify-content: start;
+  padding: 2px 4px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--control-surface);
+  color: var(--accent-ink);
+  text-align: center;
+  font: inherit;
+  font-size: .625rem;
+  line-height: 1.2;
+}
+.trip-date-neighbor[data-step="-1"] { justify-content: end; }
+.trip-date-neighbor span + span { font-size: .875rem; font-weight: 750; }
+.trip-date-neighbor:hover, .trip-date-field:hover { background: var(--accent-soft); }
+.trip-date-strip:focus-visible, .trip-date-field:has(> .trip-date-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trip-date-field { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding-inline: 8px; border-radius: 7px; cursor: pointer; }
-.trip-date-field:has(> .trip-date-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .trip-date-weekday, .trip-date-input, .trip-port-field { color: var(--accent-ink); font-size: .9375rem; font-weight: 800; }
 .trip-settings label { font-size: .875rem; font-weight: 800; color: var(--accent-ink); }
 .trip-ports { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 6px; max-width: 32rem; padding-block: 4px; }
@@ -95,7 +124,7 @@
 @media (min-width: 711px) and (min-height: 501px), (min-width: 951px) {
   .trip-criteria { display: flex; justify-content: center; align-items: center; gap: 16px; }
   .trip-ports { flex: 1 1 32rem; min-width: 0; }
-  .trip-date-field { white-space: nowrap; }
+  .trip-date-row { flex: 0 1 312px; margin-inline: 0; }
 }
 @media (max-width: 760px) {
   #sailings { margin-bottom: 18px; }

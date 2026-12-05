@@ -100,9 +100,9 @@ function element(tag, text, className) {
   return node;
 }
 
-function routeCardOffset(card) {
-  const rail = routeCards.getBoundingClientRect();
-  const bounds = card.getBoundingClientRect();
+function centerOffset(strip, item) {
+  const rail = strip.getBoundingClientRect();
+  const bounds = item.getBoundingClientRect();
   return bounds.left + bounds.width / 2 - (rail.left + rail.width / 2);
 }
 
@@ -121,6 +121,7 @@ function createRouteCard(element) {
     nodes,
     ports: { from: nodes['trip-from'], to: nodes['trip-to'] },
     dateInput: nodes['trip-date'],
+    dateStrip: element.querySelector('.trip-date-strip'),
     pills: nodes['trip-pills'],
     swap: nodes['trip-swap'],
     direction: '',
@@ -177,20 +178,20 @@ function syncRouteCards(direction) {
   routeCards.setAttribute('aria-label', selected
     ? `Browse crossings. ${terminals[selected.from]} to ${terminals[selected.to]}`
     : 'Browse crossings');
-  routeCards.scrollLeft += routeCardOffset(activeCard.element);
+  routeCards.scrollLeft += centerOffset(routeCards, activeCard.element);
 }
 
 function selectSnappedRoute() {
-  const activeDistance = Math.abs(routeCardOffset(activeCard.element));
+  const activeDistance = Math.abs(centerOffset(routeCards, activeCard.element));
   const incoming = visibleCards.find((card) => card !== activeCard &&
-    Math.abs(routeCardOffset(card.element)) < activeDistance);
+    Math.abs(centerOffset(routeCards, card.element)) < activeDistance);
   if (!incoming) return;
   activeCard = incoming;
   editPlan();
 }
 
 function scrollToRoute(card) {
-  if (card) routeCards.scrollBy({ left: routeCardOffset(card), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  if (card) routeCards.scrollBy({ left: centerOffset(routeCards, card), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
 }
 
 function loadSaved() {
@@ -333,12 +334,32 @@ function renderPortValue(input) {
   display.hidden = false;
 }
 
+function renderDateNeighbors(card, date, start) {
+  const rangeKey = date + ':' + (schedule?.validFrom ?? '') + ':' + (schedule?.validTo ?? '');
+  if (card.dateRangeKey === rangeKey) return;
+  card.dateRangeKey = rangeKey;
+  for (const button of card.dateStrip.querySelectorAll('.trip-date-neighbor')) {
+    const step = Number(button.dataset.step);
+    const stamp = start === null ? null : start + step * minutesPerDay;
+    const neighbor = stamp === null ? '' : dateOf(stamp);
+    button.hidden = !neighbor || Boolean(schedule && (neighbor < schedule.validFrom || neighbor > schedule.validTo));
+    button.dataset.date = neighbor;
+    if (button.hidden) continue;
+    const weekday = weekdayName(stamp);
+    button.firstElementChild.textContent = weekday.slice(0, 3);
+    button.lastElementChild.textContent = String(Number(neighbor.slice(-2)));
+    button.setAttribute('aria-label', `${step < 0 ? 'Previous day' : 'Next day'}, ${weekday}, ${shortDate(stamp)}`);
+  }
+  card.dateStrip.scrollLeft += centerOffset(card.dateStrip, card.dateInput.closest('label'));
+}
+
 function renderDate(card, date, start) {
   if (card.dateInput.value !== date) card.dateInput.value = date;
   if (schedule) {
     card.dateInput.min = schedule.validFrom;
     card.dateInput.max = schedule.validTo;
   }
+  renderDateNeighbors(card, date, start);
   if (date === card.displayedDate) return;
   card.displayedDate = date;
   const dateWeekday = card.nodes['trip-date-weekday'];
@@ -555,30 +576,35 @@ routeCards.addEventListener('keydown', (event) => {
   const { element } = activeCard;
   scrollToRoute(event.key === 'ArrowLeft' ? element.previousElementSibling : element.nextElementSibling);
 });
-if ('onscrollend' in routeCards) {
-  routeCards.addEventListener('scrollend', selectSnappedRoute);
-} else {
+function onScrollSettled(strip, select) {
+  if ('onscrollend' in strip) {
+    strip.addEventListener('scrollend', (event) => {
+      if (event.target === strip) select();
+    });
+    return;
+  }
   let scrollIdle;
   let touching = false;
   const settleScroll = () => {
     clearTimeout(scrollIdle);
-    if (!touching) scrollIdle = setTimeout(selectSnappedRoute, 150);
+    if (!touching) scrollIdle = setTimeout(select, 150);
   };
-  routeCards.addEventListener('scroll', settleScroll, { passive: true });
-  routeCards.addEventListener('touchstart', () => {
+  strip.addEventListener('scroll', settleScroll, { passive: true });
+  strip.addEventListener('touchstart', () => {
     touching = true;
     settleScroll();
   }, { passive: true });
   for (const event of ['touchend', 'touchcancel']) {
-    routeCards.addEventListener(event, () => {
+    strip.addEventListener(event, () => {
       touching = false;
       settleScroll();
     }, { passive: true });
   }
 }
+onScrollSettled(routeCards, selectSnappedRoute);
 
 function bindCardControls(card) {
-  const { ports, pills, dateInput, swap } = card;
+  const { ports, pills, dateInput, dateStrip, swap } = card;
   pills.addEventListener('click', (event) => {
     const pill = event.target.closest('.trip-pill:not(:disabled)');
     if (!pill) return;
@@ -607,8 +633,9 @@ function bindCardControls(card) {
     setCardDirection(card, reversed);
     editPlan();
   });
-  dateInput.closest('label')?.addEventListener('click', (event) => {
-    if (event.target === dateInput || typeof dateInput.showPicker !== 'function') return;
+  const dateField = dateInput.closest('label');
+  dateField.addEventListener('click', (event) => {
+    if (typeof dateInput.showPicker !== 'function') return;
     dateInput.focus({ preventScroll: true });
     try {
       dateInput.showPicker();
@@ -618,6 +645,26 @@ function bindCardControls(card) {
     }
   });
   dateInput.addEventListener('input', editPlan);
+
+  const chooseDate = (button) => {
+    if (card !== activeCard || !button || button.hidden) return;
+    dateInput.value = button.dataset.date;
+    editPlan();
+  };
+  dateStrip.addEventListener('click', (event) => chooseDate(event.target.closest('.trip-date-neighbor')));
+  dateStrip.addEventListener('keydown', (event) => {
+    if (event.target !== dateStrip || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowLeft' ? -1 : 1;
+    chooseDate(dateStrip.querySelector(`[data-step="${step}"]`));
+  });
+  onScrollSettled(dateStrip, () => {
+    if (card !== activeCard) return;
+    const selectedDistance = Math.abs(centerOffset(dateStrip, dateField));
+    const neighbor = Array.from(dateStrip.querySelectorAll('.trip-date-neighbor:not([hidden])'))
+      .find((button) => Math.abs(centerOffset(dateStrip, button)) < selectedDistance);
+    chooseDate(neighbor);
+  });
 }
 
 const pillResize = new ResizeObserver((entries) => {
