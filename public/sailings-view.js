@@ -343,7 +343,7 @@ function renderDate(card, date, start) {
   card.displayedDate = date;
   const dateWeekday = card.nodes['trip-date-weekday'];
   const miniCalendar = card.nodes['trip-mini-calendar'];
-  dateWeekday.textContent = start === null ? 'Choose a day' : weekdayName(start) + ',';
+  dateWeekday.textContent = start === null ? 'Choose a day' : weekdayName(start) + ', ' + shortDate(start);
   if (!miniCalendar) return;
   miniCalendar.hidden = start === null;
   if (start === null) {
