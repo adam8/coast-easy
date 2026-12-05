@@ -209,7 +209,15 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .map-bottom-controls { position: absolute; left: 17px; bottom: 24px; width: min(430px, calc(100% - 34px)); z-index: 2; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .sheet-grip { display: none; }
 .vessel-card, .position-history { background: var(--control-surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 5px 20px #173c6230; pointer-events: auto; }
-.vessel-card { width: min(340px, 100%); padding: 9px 14px 8px; }
+.vessel-details { --vessel-peek: 25px; width: min(390px, 100%); pointer-events: auto; }
+.vessel-card-toolbar { display: flex; align-items: center; gap: 3px; margin: 0 var(--vessel-peek) 4px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--control-surface); }
+.vessel-card-toolbar .dismiss { width: 32px; height: 32px; padding: 0; }
+.vessel-card-toolbar .dismiss:disabled { opacity: .35; cursor: default; background: transparent; }
+.vessel-previous svg { transform: rotate(180deg); }
+#vessel-card-position { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+#dismiss-vessel { margin-inline-start: auto; }
+.vessel-cards { display: flex; align-items: start; gap: 6px; padding-inline: var(--vessel-peek); overflow-x: auto; overscroll-behavior-x: contain; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: x mandatory; }
+.vessel-card { flex: 0 0 100%; min-width: 0; padding: 9px 14px 8px; scroll-snap-align: center; scroll-snap-stop: always; }
 .position-history { padding: 8px 10px; }
 .history-controls { display: flex; align-items: center; gap: 8px; }
 .history-controls .map-button { min-height: 36px; height: auto; flex-shrink: 0; }
@@ -218,7 +226,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 #history-status { color: var(--muted); font-size: .75rem; line-height: 1.35; }
 #history-status:empty { display: none; }
 .chart-panel:has(.position-history:not([hidden])) .map-key { display: none; }
-.card-top { display: grid; grid-template-columns: auto minmax(0, 1fr) 25px; gap: 9px; align-items: center; }
+.card-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: center; }
 .card-avatar { display: grid; place-items: center; height: 38px; width: 38px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); }
 .card-avatar.has-photo { width: clamp(76px, 25vw, 110px); height: 68px; overflow: hidden; }
 .card-avatar > * { grid-area: 1 / 1; }
@@ -237,7 +245,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .chart-caption { color: var(--muted); font-size: .75rem; font-weight: 700; line-height: 1.2; }
 .chart-caption span { display: block; }
 .chart-caption span + span { font-weight: 500; }
-#speed-chart { width: 100%; height: 37px; display: block; }
+.speed-chart { width: 100%; height: 37px; display: block; }
 .map-key { position: absolute; bottom: 27px; right: 17px; z-index: 1; display: flex; flex-wrap: wrap; gap: 7px 13px; background: #f8fbffeb; border: 1px solid var(--line); color: var(--muted); box-shadow: 0 2px 8px #203e5b14; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: .75rem; }
 .map-key span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .key-dash { width: 13px; border-top: 2px dashed #527796; }
@@ -296,27 +304,29 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .map-options-dialog:not(.info-dialog) { inset: calc(var(--header-height) + 8px) var(--map-gutter-right) auto auto; margin: 0; max-height: calc(100% - var(--header-height) - 16px - env(safe-area-inset-bottom)); }
   .map-options-zoom { display: flex; }
   .map-bottom-controls { inset: auto 0 0; width: 100%; max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 12px)); gap: 0; }
-  .map-bottom-controls:has(.vessel-card:not([hidden])) { max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 72px)); }
-  .map-bottom-controls > :is(.vessel-card, .position-history) {
-    width: 100%;
+  .map-bottom-controls:has(.vessel-details:not([hidden])) { max-height: max(80px, calc(100% - var(--planner-depth, 0px) - 72px)); }
+  .map-bottom-controls > :is(.vessel-details, .position-history) {
     min-height: 0;
-    padding: 0 max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
-    border-radius: 16px 16px 0 0;
-    border-bottom: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
+  .map-bottom-controls > .position-history {
+    width: 100%;
+    padding: 0 max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+  }
+  .map-bottom-controls > .vessel-details { width: 100%; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .map-bottom-controls > :not([hidden]):not(:has(~ :not([hidden]))) {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .position-history { z-index: 1; flex-shrink: 0; }
-  .map-bottom-controls:has(.vessel-card:not([hidden])) .position-history { flex-shrink: 1; }
+  .map-bottom-controls:has(.vessel-details:not([hidden])) .position-history { flex-shrink: 1; }
   .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
-  .vessel-card .sheet-grip { height: 18px; }
+  .vessel-card-toolbar .sheet-grip { flex: 1; height: 44px; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
-  .vessel-card .card-top { grid-template-columns: auto minmax(0, 1fr) 44px; }
-  .vessel-card .dismiss { width: 44px; height: 44px; }
+  .vessel-card-toolbar .dismiss { width: 44px; height: 44px; }
   .history-controls .map-button { min-height: 44px; }
   #history-time { height: 32px; touch-action: pan-y; }
   @media (prefers-reduced-motion: no-preference) {

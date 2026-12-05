@@ -42,11 +42,13 @@ const mapRegion = byId('map-region');
 const mapBasemap = byId('map-basemap');
 const mapDownload = byId('map-download');
 const mapDownloadStatus = byId('map-download-status');
-const speedChart = byId('speed-chart');
+const vesselDetails = byId('vessel-details');
+const vesselRail = byId('vessel-cards');
+const vesselTemplate = byId('vessel-card-template');
+const vesselPrevious = byId('vessel-previous');
+const vesselNext = byId('vessel-next');
+const vesselCardPosition = byId('vessel-card-position');
 const vesselPositionSource = byId('vessel-position-source');
-const vesselAvatar = byId('vessel-avatar');
-const vesselPhoto = byId('vessel-photo');
-const vesselPhotoFallback = byId('vessel-photo-fallback');
 const vesselPhotoCredit = byId('vessel-photo-credit');
 const vesselPhotoSource = byId('vessel-photo-source');
 const vesselPhotoLicense = byId('vessel-photo-license');
@@ -97,6 +99,7 @@ const state = {
   paused: false,
 };
 const markers = new Map();
+const vesselCards = new Map();
 const supplementalReports = new Map();
 const emptyFeatures = { type: 'FeatureCollection', features: [] };
 let map;
@@ -127,7 +130,7 @@ let drawerEntry;
 let drawerDrag;
 let historyFrame;
 let pendingVesselFocus;
-let displayedVesselPhoto;
+let displayedVesselId;
 
 try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; } catch { /* The map also works without storage. */ }
 
@@ -135,15 +138,15 @@ for (const element of document.querySelectorAll('[data-icon]')) element.innerHTM
 
 const infoDialog = byId('info-dialog');
 let infoTrigger;
-for (const button of document.querySelectorAll('[data-info-target]')) {
-  button.addEventListener('click', () => {
-    const content = byId(button.dataset.infoTarget);
-    for (const section of infoDialog.querySelectorAll('.info-copy')) section.hidden = section !== content;
-    byId('info-title').textContent = content.dataset.title;
-    infoTrigger = button;
-    infoDialog.showModal();
-  });
-}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-info-target]');
+  if (!button) return;
+  const content = byId(button.dataset.infoTarget);
+  for (const section of infoDialog.querySelectorAll('.info-copy')) section.hidden = section !== content;
+  byId('info-title').textContent = content.dataset.title;
+  infoTrigger = button;
+  infoDialog.showModal();
+});
 byId('info-close').addEventListener('click', () => infoDialog.close());
 infoDialog.addEventListener('close', () => infoTrigger?.focus({ preventScroll: true }));
 
@@ -297,7 +300,7 @@ function renderFeed() {
   }
 }
 
-function renderSpeed(report) {
+function renderSpeed(speedChart, report) {
   const width = Math.max(1, Math.round(speedChart.clientWidth));
   const height = 37;
   const ratio = devicePixelRatio || 1;
@@ -315,7 +318,7 @@ function renderSpeed(report) {
   if (points.length < 2) {
     ctx.font = '12px DM Sans, Arial, sans-serif';
     ctx.fillStyle = '#576f84';
-    ctx.fillText('Awaiting speed history', 0, 22);
+    ctx.fillText('Awaiting speed history', 0, 22, width);
     return;
   }
   const maxSpeed = Math.max(8, ...points.map(({ speed }) => speed)) * 1.12;
@@ -334,70 +337,118 @@ function renderSpeed(report) {
   ctx.stroke();
 }
 
-function renderVesselPhoto(vessel) {
-  if (vessel.id === displayedVesselPhoto) return;
-  displayedVesselPhoto = vessel.id;
+function createVesselCard(vessel) {
+  const element = vesselTemplate.content.firstElementChild.cloneNode(true);
+  for (const item of element.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
+  element.querySelector('h2').textContent = vessel.name;
+  const image = element.querySelector('img');
   const photo = vesselPhotos[vessel.id];
-  vesselAvatar.classList.toggle('has-photo', Boolean(photo));
-  vesselPhotoFallback.hidden = false;
-  vesselPhoto.hidden = true;
-  vesselPhotoCredit.hidden = true;
-  if (!photo) {
-    vesselPhoto.removeAttribute('src');
-    return;
+  if (photo) {
+    const avatar = image.parentElement;
+    avatar.classList.add('has-photo');
+    image.alt = 'Photo of ' + vessel.name;
+    image.addEventListener('load', () => {
+      image.hidden = false;
+      avatar.firstElementChild.hidden = true;
+      if (element.isConnected && displayedVesselId === vessel.id) vesselPhotoCredit.hidden = false;
+    });
+    image.src = '/vessels/' + vessel.id + '.webp';
   }
-  vesselPhoto.alt = 'Photo of ' + vessel.name;
-  vesselPhotoSource.href = photo.source;
-  vesselPhotoSource.textContent = 'Photo: ' + photo.author;
-  vesselPhotoSource.title = photo.title + ' (resized thumbnail)';
-  vesselPhotoLicense.href = photo.licenseUrl;
-  vesselPhotoLicense.textContent = photo.license;
-  vesselPhoto.src = '/vessels/' + vessel.id + '.webp';
+  return {
+    element, image, photo,
+    route: element.querySelector('.card-top p'),
+    speed: element.querySelector('[data-reading="speed"]'),
+    course: element.querySelector('[data-reading="course"]'),
+    seen: element.querySelector('[data-reading="seen"]'),
+    chartArea: element.querySelector('.chart-area'),
+    chartWindow: element.querySelector('.chart-window'),
+    chart: element.querySelector('canvas'),
+  };
 }
 
-vesselPhoto.addEventListener('load', () => {
-  vesselPhoto.hidden = false;
-  vesselPhotoFallback.hidden = true;
-  vesselPhotoCredit.hidden = false;
-});
-vesselPhoto.addEventListener('error', () => {
-  vesselPhoto.hidden = true;
-  vesselPhotoFallback.hidden = false;
-  vesselPhotoCredit.hidden = true;
-  vesselPhoto.removeAttribute('src');
-});
-
-function renderDetails() {
-  const vessel = state.fleet.find(({ id }) => id === state.selected);
-  const card = byId('vessel-card');
-  card.hidden = !vessel;
-  if (!vessel) {
-    if (!vesselPhoto.hasAttribute('src')) displayedVesselPhoto = undefined;
-    return;
-  }
-  renderVesselPhoto(vessel);
+function updateVesselCard(card, vessel, selected) {
   const report = reportFor(vessel.id);
   const position = report?.position;
-  byId('vessel-name').textContent = vessel.name;
-  const routeLabel = report?.route
+  card.element.inert = !selected;
+  if (selected) card.element.removeAttribute('aria-hidden');
+  else card.element.setAttribute('aria-hidden', 'true');
+  card.route.textContent = report?.route
     ? 'Route ' + report.route.number + ' · ' + report.route.name
     : (vessel.mmsi ? 'MMSI ' + vessel.mmsi : 'BC Ferries roster');
-  byId('vessel-route').textContent = routeLabel;
+  card.speed.textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
+  card.course.textContent = direction(position?.course ?? position?.heading);
+  card.seen.textContent = position ? elapsedLabel(position.time) : historyFrame ? 'No report' : 'Awaiting';
+  card.chartArea.hidden = Boolean(historyFrame);
+  if (!historyFrame) {
+    card.chartWindow.textContent = state.mode === 'live' ? '15 min before last report' : '15 min';
+    renderSpeed(card.chart, report);
+  }
+  if (!selected) return;
   const positionSource = !position ? 'No position report for this vessel.'
     : historyFrame ? 'Recorded positions from Open Waters AIS.'
       : report.supplemental ? 'Positions from Open Waters AIS.'
         : state.mode === 'live' ? 'Positions from AIS Stream.' : 'Simulated vessel positions.';
   if (vesselPositionSource.textContent !== positionSource) vesselPositionSource.textContent = positionSource;
-  byId('vessel-speed').textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
-  byId('vessel-course').textContent = direction(position?.course ?? position?.heading);
-  byId('vessel-seen').textContent = position ? elapsedLabel(position.time) : historyFrame ? 'No report' : 'Awaiting';
-  speedChart.closest('.chart-area').hidden = Boolean(historyFrame);
-  if (historyFrame) return;
-  byId('chart-window').textContent = state.mode === 'live' ? '15 min before last report' : '15 min';
-  renderSpeed(report);
+  vesselPhotoCredit.hidden = card.image.hidden;
+  const { photo } = card;
+  if (photo && displayedVesselId !== vessel.id) {
+    vesselPhotoSource.href = photo.source;
+    vesselPhotoSource.textContent = 'Photo: ' + photo.author;
+    vesselPhotoSource.title = photo.title + ' (resized thumbnail)';
+    vesselPhotoLicense.href = photo.licenseUrl;
+    vesselPhotoLicense.textContent = photo.license;
+  }
+}
+
+function vesselCardOffset(element) {
+  const rail = vesselRail.getBoundingClientRect();
+  const card = element.getBoundingClientRect();
+  return card.left + card.width / 2 - (rail.left + rail.width / 2);
+}
+
+function renderDetails() {
+  const index = state.fleet.findIndex(({ id }) => id === state.selected);
+  const visible = index < 0 ? [] : state.fleet.slice(Math.max(0, index - 1), index + 2);
+  vesselDetails.hidden = index < 0;
+  let cardsChanged = false;
+  for (const [id, card] of vesselCards) {
+    if (visible.some((vessel) => vessel.id === id)) continue;
+    card.element.remove();
+    vesselCards.delete(id);
+    cardsChanged = true;
+  }
+  const active = state.fleet[index];
+  if (!active) {
+    displayedVesselId = undefined;
+    return;
+  }
+  for (const [slot, vessel] of visible.entries()) {
+    let card = vesselCards.get(vessel.id);
+    if (!card) {
+      card = createVesselCard(vessel);
+      vesselCards.set(vessel.id, card);
+    }
+    if (card.element !== vesselRail.children[slot]) {
+      vesselRail.insertBefore(card.element, vesselRail.children[slot] ?? null);
+      cardsChanged = true;
+    }
+    updateVesselCard(card, vessel, vessel === active);
+  }
+  if (cardsChanged || displayedVesselId !== active.id) {
+    vesselRail.scrollLeft += vesselCardOffset(vesselCards.get(active.id).element);
+    displayedVesselId = active.id;
+  }
+  const positionLabel = (index + 1) + ' / ' + state.fleet.length;
+  if (vesselCardPosition.textContent !== positionLabel) {
+    vesselCardPosition.textContent = positionLabel;
+    vesselCardPosition.setAttribute('aria-label', active.name + ', vessel ' + (index + 1) + ' of ' + state.fleet.length);
+  }
+  vesselPrevious.disabled = index === 0;
+  vesselNext.disabled = index === state.fleet.length - 1;
 }
 
 function filteredMarkers(vessel, report) {
+  if (vessel.id === state.selected) return true;
   const filter = state.filter === 'all' || state.filter === statusFor(report?.position);
   const search = [vessel.name, vessel.mmsi, report?.route?.name].join(' ').toLowerCase().includes(state.search);
   return filter && search;
@@ -1445,8 +1496,50 @@ byId('routes-toggle').addEventListener('click', (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(state.routesVisible));
   setRoutesVisibility();
 });
-const vesselSheet = setupMapSheet(byId('vessel-card'), compactLayout, () => selectVessel(null));
+const vesselSheet = setupMapSheet(vesselDetails, compactLayout, () => selectVessel(null));
 byId('dismiss-vessel').addEventListener('click', vesselSheet.close);
+function scrollToAdjacentVessel(step) {
+  const index = state.fleet.findIndex(({ id }) => id === state.selected);
+  const adjacent = state.fleet[index + step];
+  const card = vesselCards.get(adjacent?.id);
+  if (card) vesselRail.scrollBy({ left: vesselCardOffset(card.element), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+}
+vesselPrevious.addEventListener('click', () => scrollToAdjacentVessel(-1));
+vesselNext.addEventListener('click', () => scrollToAdjacentVessel(1));
+
+function selectSnappedVessel() {
+  if (vesselDetails.hidden || displayedVesselId !== state.selected) return;
+  let closestId = state.selected;
+  let closestDistance = Infinity;
+  for (const [id, card] of vesselCards) {
+    const distance = Math.abs(vesselCardOffset(card.element));
+    if (distance >= closestDistance) continue;
+    closestId = id;
+    closestDistance = distance;
+  }
+  if (closestId !== state.selected) selectVessel(closestId);
+}
+if ('onscrollend' in vesselRail) {
+  vesselRail.addEventListener('scrollend', selectSnappedVessel);
+} else {
+  let scrollIdle;
+  let touching = false;
+  const settleScroll = () => {
+    clearTimeout(scrollIdle);
+    if (!touching) scrollIdle = setTimeout(selectSnappedVessel, 150);
+  };
+  vesselRail.addEventListener('scroll', settleScroll, { passive: true });
+  vesselRail.addEventListener('touchstart', () => {
+    touching = true;
+    settleScroll();
+  }, { passive: true });
+  for (const event of ['touchend', 'touchcancel']) {
+    vesselRail.addEventListener(event, () => {
+      touching = false;
+      settleScroll();
+    }, { passive: true });
+  }
+}
 document.addEventListener('pointerdown', (event) => {
   if (terminalPopup && !terminalPopup.getElement().contains(event.target)) terminalPopup.remove();
 });

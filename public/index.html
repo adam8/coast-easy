@@ -139,32 +139,42 @@
           </div>
           <div class="map-message" id="map-message" role="status" hidden></div>
           <div class="map-bottom-controls">
-            <article class="vessel-card" id="vessel-card" aria-label="Selected vessel" hidden>
-              <div class="sheet-grip" aria-hidden="true"></div>
-              <div class="card-top">
-                <div class="card-avatar" id="vessel-avatar">
-                  <span id="vessel-photo-fallback" data-icon="ship"></span>
-                  <img id="vessel-photo" alt="" decoding="async" hidden>
-                </div>
-                <div>
-                  <div class="info-heading">
-                    <h2 id="vessel-name"></h2>
-                    <button type="button" class="info-button" data-info-target="vessel-info" data-icon="info" aria-label="Vessel credits" aria-haspopup="dialog" title="Vessel credits"></button>
+            <section class="vessel-details" id="vessel-details" aria-label="Vessel details" hidden>
+              <div class="vessel-card-toolbar">
+                <button type="button" class="dismiss vessel-previous" id="vessel-previous" aria-label="Previous vessel" data-icon="right"></button>
+                <span id="vessel-card-position" role="status"></span>
+                <button type="button" class="dismiss" id="vessel-next" aria-label="Next vessel" data-icon="right"></button>
+                <div class="sheet-grip" aria-hidden="true"></div>
+                <button class="dismiss" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
+              </div>
+              <div class="vessel-cards" id="vessel-cards"></div>
+            </section>
+            <template id="vessel-card-template" hidden>
+              <article class="vessel-card">
+                <div class="card-top">
+                  <div class="card-avatar">
+                    <span data-icon="ship"></span>
+                    <img alt="" decoding="async" draggable="false" hidden>
                   </div>
-                  <p id="vessel-route"></p>
+                  <div>
+                    <div class="info-heading">
+                      <h2></h2>
+                      <button type="button" class="info-button" data-info-target="vessel-info" data-icon="info" aria-label="Vessel credits" aria-haspopup="dialog" title="Vessel credits"></button>
+                    </div>
+                    <p></p>
+                  </div>
                 </div>
-                <button class="dismiss icon-only" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>
-              </div>
-              <div class="card-readings">
-                <div><span>Speed</span><strong id="vessel-speed"></strong></div>
-                <div><span>Course</span><strong id="vessel-course"></strong></div>
-                <div><span>Last report</span><strong id="vessel-seen"></strong></div>
-              </div>
-              <div class="chart-area">
-                <div class="chart-caption"><span>Speed over time</span><span id="chart-window">15 min</span></div>
-                <canvas id="speed-chart" height="37" role="img" aria-label="Speed history from the 15 minutes before the latest report"></canvas>
-              </div>
-            </article>
+                <div class="card-readings">
+                  <div><span>Speed</span><strong data-reading="speed"></strong></div>
+                  <div><span>Course</span><strong data-reading="course"></strong></div>
+                  <div><span>Last report</span><strong data-reading="seen"></strong></div>
+                </div>
+                <div class="chart-area">
+                  <div class="chart-caption"><span>Speed over time</span><span class="chart-window">15 min</span></div>
+                  <canvas class="speed-chart" height="37" role="img" aria-label="Speed history from the 15 minutes before the latest report"></canvas>
+                </div>
+              </article>
+            </template>
             <section class="position-history" id="position-history" aria-label="Vessel position history" hidden>
               <div class="sheet-grip" aria-hidden="true"></div>
               <div class="history-controls">
