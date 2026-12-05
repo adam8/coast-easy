@@ -110,18 +110,19 @@ function centerOffset(strip, item) {
 function updateDateSelectionProgress(strip) {
   const bounds = strip.getBoundingClientRect();
   const center = bounds.left + bounds.width / 2;
-  const dateWidth = strip.querySelector('.trip-date-field').getBoundingClientRect().width;
+  const selected = strip.querySelector('.trip-date-field');
+  const dateWidth = selected.getBoundingClientRect().width;
   const spacing = dateWidth + Number.parseFloat(getComputedStyle(strip).columnGap);
-  const dates = Array.from(strip.querySelectorAll('.trip-date-neighbor:not([hidden])'), (button) => {
-    const bounds = button.getBoundingClientRect();
-    return { button, offset: bounds.left + bounds.width / 2 - center };
+  const dates = Array.from(strip.querySelectorAll(':scope > :not([hidden])'), (tile) => {
+    const bounds = tile.getBoundingClientRect();
+    return { tile, offset: bounds.left + bounds.width / 2 - center };
   });
-  for (const { button, offset } of dates) {
+  for (const { tile, offset } of dates) {
     const progress = spacing ? Math.max(0, 1 - Math.abs(offset) / spacing) : 0;
     const side = offset < 0 ? 'before' : 'after';
-    if (button.dataset.peekSide !== side) button.dataset.peekSide = side;
-    if (progress > .15) renderFullNeighborDate(button);
-    button.style.setProperty('--date-selection-progress', String(progress));
+    if (tile.dataset.peekSide !== side) tile.dataset.peekSide = side;
+    if (tile !== selected && progress > .15) renderFullNeighborDate(tile);
+    tile.style.setProperty('--date-selection-progress', String(progress));
   }
 }
 
@@ -387,6 +388,12 @@ function renderFullNeighborDate(button) {
   button.dataset.expandedDate = date;
 }
 
+function renderShortDate(tile, date, weekday) {
+  const short = tile.querySelector('.trip-date-short');
+  short.firstElementChild.textContent = weekday.slice(0, 3);
+  short.lastElementChild.textContent = date ? String(Number(date.slice(-2))) : '';
+}
+
 function renderDateNeighbors(card, date, start) {
   const rangeKey = date + ':' + (schedule?.validFrom ?? '') + ':' + (schedule?.validTo ?? '');
   if (card.dateRangeKey === rangeKey) return;
@@ -399,9 +406,7 @@ function renderDateNeighbors(card, date, start) {
     button.dataset.date = neighbor;
     if (button.hidden) continue;
     const weekday = weekdayName(stamp);
-    const short = button.querySelector('.trip-date-short');
-    short.firstElementChild.textContent = weekday.slice(0, 3);
-    short.lastElementChild.textContent = String(Number(neighbor.slice(-2)));
+    renderShortDate(button, neighbor, weekday);
     if (Math.abs(step) === 1) renderFullNeighborDate(button);
     const label = step === -1 ? 'Previous day' : step === 1 ? 'Next day' : 'Sailing date';
     button.setAttribute('aria-label', `${label}, ${weekday}, ${shortDate(stamp)}`);
@@ -421,7 +426,9 @@ function renderDate(card, date, start) {
   card.displayedDate = date;
   const dateWeekday = card.nodes['trip-date-weekday'];
   const miniCalendar = card.nodes['trip-mini-calendar'];
-  dateWeekday.textContent = start === null ? 'Choose a day' : weekdayName(start) + ', ' + shortDate(start);
+  const weekday = start === null ? '' : weekdayName(start);
+  dateWeekday.textContent = weekday ? weekday + ', ' + shortDate(start) : 'Choose a day';
+  renderShortDate(card.dateInput.closest('label'), date, weekday);
   if (!miniCalendar) return;
   miniCalendar.hidden = start === null;
   if (start === null) {
@@ -694,25 +701,8 @@ function bindCardControls(card) {
 
   const chooseDate = (button) => {
     if (card !== activeCard || !button || button.hidden) return;
-    let previous;
-    if (!reducedMotion.matches) {
-      renderFullNeighborDate(button);
-      const bounds = button.getBoundingClientRect();
-      previous = button.cloneNode(true);
-      previous.removeAttribute('id');
-      previous.setAttribute('aria-hidden', 'true');
-      previous.style.cssText = `position:fixed; left:${bounds.left}px; top:${bounds.top}px; width:${bounds.width}px; height:${bounds.height}px; margin:0; z-index:100; pointer-events:none;`;
-      previous.style.setProperty('--date-selection-progress', '1');
-      previous.style.setProperty('--date-selected-background', getComputedStyle(button).getPropertyValue('--date-selected-background') || 'var(--accent-soft)');
-      document.body.append(previous);
-    }
     dateInput.value = button.dataset.date;
     editPlan();
-    if (previous) {
-      dateField.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
-      const fade = previous.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out' });
-      fade.finished.finally(() => previous.remove());
-    }
   };
   const moveToDate = (button) => {
     if (!button || button.hidden || card !== activeCard) return;
