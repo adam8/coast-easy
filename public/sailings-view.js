@@ -288,7 +288,8 @@ function updatePillTabStop(pills) {
 }
 
 function pillScrollPosition(pills, pill) {
-  const left = pills.scrollLeft + pill.getBoundingClientRect().left - pills.getBoundingClientRect().left;
+  const inset = parseFloat(getComputedStyle(pills).scrollPaddingLeft) || 0;
+  const left = pills.scrollLeft + pill.getBoundingClientRect().left - pills.getBoundingClientRect().left - inset;
   return Math.max(0, Math.min(left, pills.scrollWidth - pills.clientWidth));
 }
 
