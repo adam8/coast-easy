@@ -9,6 +9,8 @@ const toInput = byId('trip-to');
 const portInputs = { from: fromInput, to: toInput };
 const portPlaceholders = { from: fromInput.options[0], to: toInput.options[0] };
 const swapPorts = byId('trip-swap');
+const bidirectionalArrow = swapPorts.querySelector('[data-icon="swap"]');
+const oneWayArrow = swapPorts.querySelector('[data-icon="arrow-right"]');
 const dateInput = byId('trip-date');
 const dateWeekday = byId('trip-date-weekday');
 const miniCalendar = byId('trip-mini-calendar');
@@ -214,8 +216,7 @@ function renderPortValue(input) {
   const display = input.previousElementSibling;
   if (!display?.classList.contains('trip-port-value')) return;
   const label = input.selectedOptions[0]?.text ?? input.options[0].text;
-  const text = input.value ? label : label.replace(/ (from|to)$/, '\n$1');
-  if (display.textContent !== text) display.textContent = text;
+  if (display.textContent !== label) display.textContent = label;
   display.hidden = false;
 }
 
@@ -253,7 +254,10 @@ function render() {
   const start = midnight(date);
   const now = Date.now();
   const online = navigator.onLine && updatedRoutes.has(direction);
-  swapPorts.disabled = !route || !directions[toInput.value + fromInput.value];
+  const oneWay = Boolean(route && !directions[toInput.value + fromInput.value]);
+  swapPorts.disabled = !route || oneWay;
+  bidirectionalArrow.hidden = oneWay;
+  oneWayArrow.hidden = !oneWay;
   renderDate(date, start);
   const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
   const trips = route && validDate ? timetable(schedule, direction, date, conditions, now, online) : [];

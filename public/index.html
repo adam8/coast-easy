@@ -44,16 +44,18 @@
           <div class="trip-criteria">
             <div class="trip-ports">
               <div class="trip-port-field">
+                <label class="trip-port-label" for="trip-from">From</label>
                 <span class="trip-port-value" aria-hidden="true" hidden></span>
-                <select id="trip-from" aria-label="From"><option value="" selected disabled>Choose ferry from</option></select>
+                <select id="trip-from"><option value="" selected disabled>Choose ferry</option></select>
               </div>
               <button type="button" class="trip-swap" id="trip-swap" aria-label="Swap departure and arrival ports" title="Swap departure and arrival ports" disabled>
-                <span data-icon="swap" aria-hidden="true"></span>
-                <span class="trip-swap-label">Swap</span>
+                <span data-icon="swap"></span>
+                <span data-icon="arrow-right" hidden></span>
               </button>
               <div class="trip-port-field">
+                <label class="trip-port-label" for="trip-to">To</label>
                 <span class="trip-port-value" aria-hidden="true" hidden></span>
-                <select id="trip-to" aria-label="To"><option value="" selected disabled>Choose ferry to</option></select>
+                <select id="trip-to"><option value="" selected disabled>Choose ferry</option></select>
               </div>
             </div>
             <div class="trip-date-row">
