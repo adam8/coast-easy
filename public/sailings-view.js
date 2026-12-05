@@ -106,6 +106,17 @@ function centerOffset(strip, item) {
   return bounds.left + bounds.width / 2 - (rail.left + rail.width / 2);
 }
 
+function updateDateSelectionProgress(strip) {
+  const selected = strip.querySelector('.trip-date-field');
+  const selectedOffset = centerOffset(strip, selected);
+  for (const button of strip.querySelectorAll('.trip-date-neighbor:not([hidden])')) {
+    const offset = centerOffset(strip, button);
+    const distance = Math.abs(offset - selectedOffset);
+    const progress = distance ? Math.max(0, Math.min(1, 1 - Math.abs(offset) / distance)) : 0;
+    button.style.setProperty('--date-selection-progress', String(progress));
+  }
+}
+
 function createRouteCard(element) {
   const nodes = Object.fromEntries(Array.from(element.querySelectorAll('[id]'), (node) => [node.id, node]));
   if (element !== initialCard) {
@@ -351,6 +362,7 @@ function renderDateNeighbors(card, date, start) {
     button.setAttribute('aria-label', `${step < 0 ? 'Previous day' : 'Next day'}, ${weekday}, ${shortDate(stamp)}`);
   }
   card.dateStrip.scrollLeft += centerOffset(card.dateStrip, card.dateInput.closest('label'));
+  updateDateSelectionProgress(card.dateStrip);
 }
 
 function renderDate(card, date, start) {
@@ -655,6 +667,8 @@ function bindCardControls(card) {
       previous.removeAttribute('id');
       previous.setAttribute('aria-hidden', 'true');
       previous.style.cssText = `position:fixed; left:${bounds.left}px; top:${bounds.top}px; width:${bounds.width}px; height:${bounds.height}px; margin:0; z-index:100; pointer-events:none;`;
+      previous.style.setProperty('--date-selection-progress', '1');
+      previous.style.setProperty('--date-selected-background', getComputedStyle(button).getPropertyValue('--date-selected-background') || 'var(--accent-soft)');
       document.body.append(previous);
     }
     dateInput.value = button.dataset.date;
@@ -674,6 +688,7 @@ function bindCardControls(card) {
     dateStrip.scrollBy({ left: centerOffset(dateStrip, button), behavior: 'smooth' });
   };
   dateStrip.addEventListener('click', (event) => moveToDate(event.target.closest('.trip-date-neighbor')));
+  dateStrip.addEventListener('scroll', () => updateDateSelectionProgress(dateStrip), { passive: true });
   dateStrip.addEventListener('keydown', (event) => {
     if (event.target !== dateStrip || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
