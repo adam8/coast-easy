@@ -297,8 +297,9 @@ function render() {
     const state = !navigator.onLine ? 'Offline' : fresh ? 'Live conditions' : 'Saved conditions';
     status.textContent = state + ' · Checked ' + shortDate(savedAt) + ', ' + clock(savedAt);
   } else {
-    status.textContent = navigator.onLine ? 'Timetable · Live conditions unavailable' : 'Offline · Saved timetable';
+    status.textContent = navigator.onLine ? '' : 'Offline · Saved timetable';
   }
+  status.hidden = !status.textContent;
   renderHistory(direction, now);
 
   byId('trip-timetable-date').textContent = validDate ? shortDate(start) : '';
