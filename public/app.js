@@ -1000,7 +1000,6 @@ function initMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   mapAttribution = mapContainer.querySelector('.maplibregl-ctrl-attrib');
   if (mapAttribution) {
-    mapLayoutObserver.observe(mapAttribution);
     setUpMapCredits(mapAttribution);
   }
   map.on('zoom', updateVesselMarkerScales);
