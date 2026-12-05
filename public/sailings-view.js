@@ -345,6 +345,21 @@ function renderPortValue(input) {
   display.hidden = false;
 }
 
+function renderMiniCalendar(calendar, date) {
+  const month = new Date(date + 'T00:00:00Z');
+  const selectedDay = month.getUTCDate();
+  month.setUTCDate(1);
+  const firstColumn = month.getUTCDay() + 1;
+  month.setUTCMonth(month.getUTCMonth() + 1, 0);
+  const days = Array.from({ length: month.getUTCDate() }, (_, index) => {
+    const dot = element('span', '', 'trip-calendar-day');
+    dot.classList.toggle('is-selected', index + 1 === selectedDay);
+    return dot;
+  });
+  days[0].style.gridColumnStart = String(firstColumn);
+  calendar.replaceChildren(...days);
+}
+
 function renderDateNeighbors(card, date, start) {
   const rangeKey = date + ':' + (schedule?.validFrom ?? '') + ':' + (schedule?.validTo ?? '');
   if (card.dateRangeKey === rangeKey) return;
@@ -357,8 +372,11 @@ function renderDateNeighbors(card, date, start) {
     button.dataset.date = neighbor;
     if (button.hidden) continue;
     const weekday = weekdayName(stamp);
-    button.firstElementChild.textContent = weekday.slice(0, 3);
-    button.lastElementChild.textContent = String(Number(neighbor.slice(-2)));
+    const short = button.querySelector('.trip-date-short');
+    short.firstElementChild.textContent = weekday.slice(0, 3);
+    short.lastElementChild.textContent = String(Number(neighbor.slice(-2)));
+    button.querySelector('.trip-date-full .trip-date-weekday').textContent = weekday + ', ' + shortDate(stamp);
+    renderMiniCalendar(button.querySelector('.trip-date-full .trip-mini-calendar'), neighbor);
     button.setAttribute('aria-label', `${step < 0 ? 'Previous day' : 'Next day'}, ${weekday}, ${shortDate(stamp)}`);
   }
   card.dateStrip.scrollLeft += centerOffset(card.dateStrip, card.dateInput.closest('label'));
@@ -384,18 +402,7 @@ function renderDate(card, date, start) {
     return;
   }
 
-  const month = new Date(date + 'T00:00:00Z');
-  const selectedDay = month.getUTCDate();
-  month.setUTCDate(1);
-  const firstColumn = month.getUTCDay() + 1;
-  month.setUTCMonth(month.getUTCMonth() + 1, 0);
-  const days = Array.from({ length: month.getUTCDate() }, (_, index) => {
-    const dot = element('span', '', 'trip-calendar-day');
-    dot.classList.toggle('is-selected', index + 1 === selectedDay);
-    return dot;
-  });
-  days[0].style.gridColumnStart = String(firstColumn);
-  miniCalendar.replaceChildren(...days);
+  renderMiniCalendar(miniCalendar, date);
 }
 
 function renderCard(card, date, start, now, timetableNote) {

@@ -60,7 +60,21 @@
 }
 .trip-date-neighbor > span { position: relative; }
 .trip-date-neighbor[data-step="-1"] { justify-content: end; }
-.trip-date-neighbor span + span { font-size: .875rem; font-weight: 750; }
+.trip-date-short { display: grid; justify-items: center; opacity: calc(1 - clamp(0, (var(--date-selection-progress, 0) - .15) * 3, 1)); }
+.trip-date-short span + span { font-size: .875rem; font-weight: 750; }
+.trip-date-neighbor > .trip-date-full {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 8px;
+  font-size: .875rem;
+  font-weight: 800;
+  opacity: clamp(0, (var(--date-selection-progress, 0) - .15) * 3, 1);
+  pointer-events: none;
+}
 .trip-date-neighbor:hover, .trip-date-field:hover { background: var(--accent-soft); }
 .trip-date-strip:focus-visible, .trip-date-field:has(> .trip-date-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trip-date-field { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding-inline: 8px; border: 1px solid var(--control-border); border-radius: 8px; cursor: pointer; }
