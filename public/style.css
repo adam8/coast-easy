@@ -319,7 +319,8 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   .map-bottom-controls:has(.vessel-details:not([hidden])) .position-history { flex-shrink: 1; }
   .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
-  .vessel-card-toolbar .sheet-grip { flex: 1; height: 44px; }
+  .vessel-card-toolbar { position: relative; }
+  .vessel-card-toolbar .sheet-grip { position: absolute; inset: 0 0 auto; width: 44px; height: 18px; margin-inline: auto; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
   .vessel-card-toolbar .dismiss { width: 44px; height: 44px; }
   .history-controls .map-button { min-height: 44px; }
