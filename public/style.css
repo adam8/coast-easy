@@ -149,6 +149,7 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .terminal-choice-popup .maplibregl-popup-content { padding: 4px; border: 1px solid var(--control-border); border-radius: 9px; }
 .terminal-choice-actions { display: grid; gap: 2px; }
 .terminal-choice-actions .map-button { justify-content: start; height: auto; min-height: 44px; padding: 7px 10px; border: 0; box-shadow: none; text-align: start; white-space: normal; }
+.terminal-choice-actions .map-button:focus-visible { outline-offset: -2px; }
 .icon-only { width: 39px; padding: 0; display: grid; place-items: center; }
 .region-select { position: relative; }
 .region-select > span { position: absolute; left: 9px; pointer-events: none; display: grid; }
