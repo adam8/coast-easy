@@ -28,7 +28,6 @@ const drawerEntries = Array.from(drawerMenu.querySelectorAll('button[aria-contro
 const feedBadge = byId('feed-badge');
 const masthead = document.querySelector('.masthead');
 const planner = byId('sailings');
-const plannerLayout = planner.querySelector('.sailings-layout');
 const mapContainer = byId('map');
 const mapBottomControls = document.querySelector('.map-bottom-controls');
 const mapToolbar = byId('map-toolbar');
@@ -1237,8 +1236,7 @@ function syncDrawerLayout() {
     showDrawerView();
     byId('compact-map-controls').append(regionControl);
     menuToggle.before(mapViewActions);
-    byId('trip-service').before(sailingSummary);
-    plannerLayout.append(mapMessage);
+    planner.append(mapMessage);
   } else {
     if (appDrawer.open) appDrawer.close();
     showDrawerView();

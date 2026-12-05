@@ -1,29 +1,16 @@
+import { icon } from './icons.js';
 import {
   clock, connectedPorts, dateOf, departureDelay, directions, fetchConditions, isFresh, localNow,
   mergeReports, midnight, minutesPerDay, shortDate, terminals, timetable, weekdayName,
 } from './sailings.js';
 
 const byId = (id) => document.getElementById(id);
-const fromInput = byId('trip-from');
-const toInput = byId('trip-to');
-const portInputs = { from: fromInput, to: toInput };
-const portPlaceholders = { from: fromInput.options[0], to: toInput.options[0] };
-const swapPorts = byId('trip-swap');
-const bidirectionalArrow = swapPorts.querySelector('[data-icon="swap"]');
-const oneWayArrow = swapPorts.querySelector('[data-icon="arrow-right"]');
-const dateInput = byId('trip-date');
-const dateWeekday = byId('trip-date-weekday');
-const miniCalendar = byId('trip-mini-calendar');
-const pills = byId('trip-pills');
-const pillsMessage = byId('trip-pills-message');
 const routeCards = byId('route-cards');
-const plannerCard = routeCards.querySelector('.sailings-layout');
+const initialCard = routeCards.firstElementChild;
+const cardTemplate = initialCard.cloneNode(true);
 const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const previewDateFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
-});
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
   BKY: 'Buckley Bay (Vancouver Island)',
@@ -61,16 +48,14 @@ let conditions = loadSaved();
 let refreshInProgress = false;
 let updatedRoutes = new Set();
 let preferredDeparture = null;
-let renderedDay;
-let displayedDate;
 let updateMap;
 let routeAnchor;
 let displayedRoute;
+let activeCard;
+let visibleCards = [];
+let cardCount = 0;
 
-dateInput.value = dateOf(localNow());
 const allPorts = Object.keys(terminals).sort((a, b) => portName(a).localeCompare(portName(b)));
-setPortOptions('from', allPorts);
-setPortOptions('to', allPorts);
 
 function portName(code) {
   return portLabels[code] ?? terminals[code];
@@ -87,17 +72,25 @@ const routeOrder = Object.fromEntries(['from', 'to'].map((side) => [
   }),
 ]));
 
-function setPortOptions(side, ports, preferred = portInputs[side].value) {
-  const input = portInputs[side];
-  input.replaceChildren(portPlaceholders[side], ...ports.map((code) => new Option(portName(code), code)));
+function setPortOptions(card, side, ports, preferred = card.ports[side].value) {
+  const input = card.ports[side];
+  input.replaceChildren(card.placeholders[side], ...ports.map((code) => new Option(portName(code), code)));
   input.value = ports.includes(preferred) ? preferred : ports.length === 1 ? ports[0] : '';
 }
 
-function setConnectedPorts(preferred) {
+function setConnectedPorts(card, preferred) {
   const otherSide = oppositePort(routeAnchor);
-  const anchorPort = portInputs[routeAnchor].value;
+  const anchorPort = card.ports[routeAnchor].value;
   const connected = anchorPort ? connectedPorts(anchorPort, routeAnchor) : allPorts;
-  setPortOptions(otherSide, connected, preferred);
+  setPortOptions(card, otherSide, connected, preferred);
+}
+
+function setCardDirection(card, direction) {
+  const route = directions[direction];
+  setPortOptions(card, routeAnchor, allPorts, route[routeAnchor]);
+  setConnectedPorts(card, route[oppositePort(routeAnchor)]);
+  card.direction = direction;
+  card.anchor = routeAnchor;
 }
 
 function element(tag, text, className) {
@@ -113,53 +106,86 @@ function routeCardOffset(card) {
   return bounds.left + bounds.width / 2 - (rail.left + rail.width / 2);
 }
 
-function makeRoutePreview(direction) {
-  const { from, to } = directions[direction];
-  const card = element('button', '', 'route-preview');
-  card.type = 'button';
-  card.tabIndex = -1;
-  card.dataset.direction = direction;
-  card.setAttribute('aria-label', `${terminals[from]} to ${terminals[to]}`);
-  const ports = element('span', '', 'route-preview-ports');
-  ports.append(element('span', portName(from)), element('span', '→'), element('span', portName(to)));
-  const date = element('time', '', 'route-preview-date');
-  card.append(
-    ports,
-    date,
-    element('span', '', 'route-preview-times'),
-  );
+function createRouteCard(element) {
+  const nodes = Object.fromEntries(Array.from(element.querySelectorAll('[id]'), (node) => [node.id, node]));
+  if (element !== initialCard) {
+    const suffix = '-' + ++cardCount;
+    for (const node of Object.values(nodes)) node.id += suffix;
+    for (const label of element.querySelectorAll('label[for]')) label.htmlFor += suffix;
+    nodes['trip-date'].setAttribute('aria-describedby', nodes['trip-date-weekday'].id);
+  }
+  // Detached neighbors need their icons before they enter the rail.
+  for (const item of element.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
+  const card = {
+    element,
+    nodes,
+    ports: { from: nodes['trip-from'], to: nodes['trip-to'] },
+    dateInput: nodes['trip-date'],
+    pills: nodes['trip-pills'],
+    swap: nodes['trip-swap'],
+    direction: '',
+  };
+  card.placeholders = { from: card.ports.from.options[0], to: card.ports.to.options[0] };
+  card.arrows = {
+    swap: card.swap.querySelector('[data-icon="swap"]'),
+    oneWay: card.swap.querySelector('[data-icon="arrow-right"]'),
+  };
+  bindCardControls(card);
+  pillResize.observe(card.pills);
   return card;
 }
 
-function renderRouteCards(direction) {
+function setCardInteractive(card, interactive) {
+  card.element.classList.toggle('is-adjacent', !interactive);
+  if (!interactive && card.element.contains(document.activeElement)) routeCards.focus({ preventScroll: true });
+  for (const child of card.element.children) child.inert = !interactive;
+}
+
+function syncRouteCards(direction) {
   const selected = directions[direction];
   const key = selected ? routeAnchor + ':' + direction : '';
+  activeCard.direction = direction;
+  activeCard.anchor = routeAnchor;
   if (key === displayedRoute) return;
   displayedRoute = key;
-  for (const preview of routeCards.querySelectorAll('.route-preview')) preview.remove();
   routeCards.classList.toggle('is-browsable', Boolean(selected));
   routeCards.tabIndex = selected ? 0 : -1;
-  if (!selected) {
-    routeCards.setAttribute('aria-label', 'Browse crossings');
-    return;
+
+  function neighbor(code) {
+    if (!code) return [];
+    const card = visibleCards.find((candidate) => candidate !== activeCard && candidate.direction === code)
+      ?? createRouteCard(cardTemplate.cloneNode(true));
+    if (card.direction !== code || card.anchor !== routeAnchor) setCardDirection(card, code);
+    return [card];
   }
 
-  const order = routeOrder[routeAnchor];
+  const order = selected ? routeOrder[routeAnchor] : [];
   const index = order.indexOf(direction);
-  if (index > 0) plannerCard.before(makeRoutePreview(order[index - 1]));
-  if (index < order.length - 1) plannerCard.after(makeRoutePreview(order[index + 1]));
-  routeCards.setAttribute('aria-label', `Browse crossings. ${terminals[selected.from]} to ${terminals[selected.to]}`);
-  routeCards.scrollLeft += routeCardOffset(plannerCard);
+  const cards = [...neighbor(order[index - 1]), activeCard, ...neighbor(order[index + 1])];
+  for (const card of visibleCards) {
+    if (cards.includes(card)) continue;
+    pillResize.unobserve(card.pills);
+    card.element.remove();
+  }
+  for (const [slot, card] of cards.entries()) {
+    if (routeCards.children[slot] !== card.element) {
+      routeCards.insertBefore(card.element, routeCards.children[slot] ?? null);
+    }
+    setCardInteractive(card, card === activeCard);
+  }
+  visibleCards = cards;
+  routeCards.setAttribute('aria-label', selected
+    ? `Browse crossings. ${terminals[selected.from]} to ${terminals[selected.to]}`
+    : 'Browse crossings');
+  routeCards.scrollLeft += routeCardOffset(activeCard.element);
 }
 
 function selectSnappedRoute() {
-  const activeDistance = Math.abs(routeCardOffset(plannerCard));
-  const preview = Array.from(routeCards.querySelectorAll('.route-preview'))
-    .find((card) => Math.abs(routeCardOffset(card)) < activeDistance);
-  if (!preview) return;
-  const route = directions[preview.dataset.direction];
-  setPortOptions(routeAnchor, allPorts, route[routeAnchor]);
-  setConnectedPorts(route[oppositePort(routeAnchor)]);
+  const activeDistance = Math.abs(routeCardOffset(activeCard.element));
+  const incoming = visibleCards.find((card) => card !== activeCard &&
+    Math.abs(routeCardOffset(card.element)) < activeDistance);
+  if (!incoming) return;
+  activeCard = incoming;
   editPlan();
 }
 
@@ -209,36 +235,6 @@ function hasRouteUpdates(direction) {
 
 const emptyDay = 'No sailings are scheduled for this date.';
 
-function renderRoutePreviews(date, start, now, timetableNote) {
-  for (const preview of routeCards.querySelectorAll('.route-preview')) {
-    const { direction } = preview.dataset;
-    const day = preview.querySelector('.route-preview-date');
-    day.textContent = start === null ? 'Choose a day' : previewDateFormat.format(start * 60_000);
-    if (start === null) day.removeAttribute('datetime');
-    else day.dateTime = date;
-
-    const trips = timetableNote ? [] : timetable(schedule, direction, date, conditions, now, hasRouteUpdates(direction));
-    const times = preview.querySelector('.route-preview-times');
-    if (!trips.length) {
-      times.replaceChildren(element('span', timetableNote || emptyDay, 'route-preview-note'));
-      continue;
-    }
-    const next = trips.findIndex((trip) => trip.selectable);
-    const first = next < 0 ? Math.max(0, trips.length - 2) : next;
-    times.replaceChildren(...trips.slice(first, first + 2).map((trip) => {
-      const pill = element('span', '', 'route-preview-sailing');
-      pill.classList.toggle('is-unavailable', !trip.selectable);
-      pill.append(makeSailingTimes(
-        clock(trip.scheduled), clock(trip.arrival), dateOf(trip.arrival) === date ? '' : shortDate(trip.arrival),
-      ));
-      if (trip.status && trip.status !== 'Scheduled') {
-        pill.append(element('span', trip.status, 'trip-pill-status'));
-      }
-      return pill;
-    }));
-  }
-}
-
 function makePill(trip, date, selected) {
   const pill = element('button', '', 'trip-pill');
   const departure = clock(trip.scheduled);
@@ -256,20 +252,22 @@ function makePill(trip, date, selected) {
   return pill;
 }
 
-function updatePillTabStop() {
+function updatePillTabStop(pills) {
   pills.tabIndex = pills.scrollWidth > pills.clientWidth + 1 ? 0 : -1;
 }
 
-function pillScrollPosition(pill) {
+function pillScrollPosition(pills, pill) {
   const left = pills.scrollLeft + pill.getBoundingClientRect().left - pills.getBoundingClientRect().left;
   return Math.max(0, Math.min(left, pills.scrollWidth - pills.clientWidth));
 }
 
-function renderPills(trips, selected, direction, date, message = '') {
+function renderPills(card, trips, selected, date, message = '') {
+  const { pills } = card;
+  const pillsMessage = card.nodes['trip-pills-message'];
   if (pillsMessage.textContent !== message) pillsMessage.textContent = message;
   pills.hidden = !trips.length;
-  const dayKey = trips.length ? `${direction}:${date}` : undefined;
-  const sameDay = dayKey === renderedDay;
+  const dayKey = trips.length ? `${card.direction}:${date}` : undefined;
+  const sameDay = dayKey === card.renderedDay;
   const buttons = trips.map((trip) => makePill(trip, date, trip === selected));
   if (sameDay && buttons.length === pills.childElementCount &&
     buttons.every((button, index) => button.isEqualNode(pills.children[index]))) return;
@@ -277,11 +275,11 @@ function renderPills(trips, selected, direction, date, message = '') {
   const focused = pills.contains(document.activeElement) ? document.activeElement.dataset.departure : undefined;
   const oldScroll = pills.scrollLeft;
   pills.replaceChildren(...buttons);
-  renderedDay = dayKey;
+  card.renderedDay = dayKey;
   if (!buttons.length) return;
   const selectedPill = buttons[trips.indexOf(selected)];
-  pills.scrollTo({ left: sameDay ? oldScroll : selectedPill ? pillScrollPosition(selectedPill) : 0, behavior: 'instant' });
-  updatePillTabStop();
+  pills.scrollTo({ left: sameDay ? oldScroll : selectedPill ? pillScrollPosition(pills, selectedPill) : 0, behavior: 'instant' });
+  updatePillTabStop(pills);
   if (focused !== undefined) {
     const replacement = sameDay && buttons.find((button) => button.dataset.departure === focused && !button.disabled);
     (replacement || pills).focus({ preventScroll: true });
@@ -335,9 +333,16 @@ function renderPortValue(input) {
   display.hidden = false;
 }
 
-function renderDate(date, start) {
-  if (date === displayedDate) return;
-  displayedDate = date;
+function renderDate(card, date, start) {
+  if (card.dateInput.value !== date) card.dateInput.value = date;
+  if (schedule) {
+    card.dateInput.min = schedule.validFrom;
+    card.dateInput.max = schedule.validTo;
+  }
+  if (date === card.displayedDate) return;
+  card.displayedDate = date;
+  const dateWeekday = card.nodes['trip-date-weekday'];
+  const miniCalendar = card.nodes['trip-mini-calendar'];
   dateWeekday.textContent = start === null ? 'Choose a day' : weekdayName(start) + ',';
   if (!miniCalendar) return;
   miniCalendar.hidden = start === null;
@@ -360,29 +365,21 @@ function renderDate(date, start) {
   miniCalendar.replaceChildren(...days);
 }
 
-function render() {
-  renderPortValue(fromInput);
-  renderPortValue(toInput);
-  const direction = fromInput.value + toInput.value;
+function renderCard(card, date, start, now, timetableNote) {
+  const { ports, direction, nodes } = card;
+  renderPortValue(ports.from);
+  renderPortValue(ports.to);
+  renderDate(card, date, start);
   const route = directions[direction];
-  renderRouteCards(direction);
-  const date = dateInput.value;
-  const start = midnight(date);
-  const now = Date.now();
+  const oneWay = Boolean(route && !directions[ports.to.value + ports.from.value]);
+  card.swap.disabled = !route || oneWay;
+  card.arrows.swap.hidden = oneWay;
+  card.arrows.oneWay.hidden = !oneWay;
+
   const online = hasRouteUpdates(direction);
-  const oneWay = Boolean(route && !directions[toInput.value + fromInput.value]);
-  swapPorts.disabled = !route || oneWay;
-  bidirectionalArrow.hidden = oneWay;
-  oneWayArrow.hidden = !oneWay;
-  renderDate(date, start);
-  const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
-  const timetableNote = validDate ? '' : start === null ? 'Choose a sailing date.' : schedule
-    ? 'The saved timetable covers ' + shortDate(midnight(schedule.validFrom)) + ' to ' + shortDate(midnight(schedule.validTo)) + '.'
-    : scheduleRequest ? 'Loading timetable…' : 'The timetable is unavailable. Reopen Coast Easy while online to save a copy.';
-  renderRoutePreviews(date, start, now, timetableNote);
-  const trips = route && validDate ? timetable(schedule, direction, date, conditions, now, online) : [];
-  const chosen = trips.find((trip) => trip.selectable && trip.scheduled === preferredDeparture)
-    ?? trips.find((trip) => trip.selectable);
+  const trips = route && !timetableNote ? timetable(schedule, direction, date, conditions, now, online) : [];
+  const chosen = (card === activeCard && trips.find((trip) => trip.selectable && trip.scheduled === preferredDeparture))
+    || trips.find((trip) => trip.selectable);
   const timingUpdates = [];
   if (Number.isFinite(chosen?.estimatedDeparture) && chosen.estimatedDeparture !== chosen.scheduled) {
     timingUpdates.push(`Expected departure ${timeWithDay(chosen.estimatedDeparture, date)}`);
@@ -390,42 +387,71 @@ function render() {
   if (chosen && chosen.effectiveArrival !== chosen.arrival) {
     timingUpdates.push(`${arrivalLabel(chosen)} ${timeWithDay(chosen.effectiveArrival, date)}`);
   }
-  updateMap({ from: fromInput.value, to: toInput.value, summary: timingUpdates.join(' · ') });
-  byId('trip-sailing-step').hidden = !route;
-  byId('trip-service').hidden = !route;
+  const summary = timingUpdates.join(' · ');
+  const summaryNode = nodes['trip-summary'];
+  if (summaryNode.textContent !== summary) summaryNode.textContent = summary;
+  summaryNode.hidden = !summary;
+  nodes['trip-sailing-step'].hidden = !route;
+  nodes['trip-service'].hidden = !route;
+  const needsBooking = direction === 'HSBNAN';
+  const travelNotice = nodes['trip-booking'];
+  const travelText = needsBooking ? 'Vehicle booking required' : 'Foot passengers only';
+  travelNotice.hidden = !needsBooking && !route?.passengerOnly;
+  if (travelNotice.textContent !== travelText) travelNotice.textContent = travelText;
+  if (!route) {
+    renderPills(card, [], null, date);
+    return { summary, trips };
+  }
+
+  const source = conditions.routes[direction];
+  const fresh = Boolean(online && source?.available && isFresh(source.observedAt, now));
+  nodes['trip-info'].hidden = !fresh;
+  const status = nodes['trip-freshness'];
+  const savedAt = Number.isFinite(source?.observedAt) ? localNow(source.observedAt) : null;
+  status.dataset.live = String(fresh);
+  let statusText = navigator.onLine ? '' : 'Offline · Saved timetable';
+  if (savedAt !== null) {
+    const state = !navigator.onLine ? 'Offline' : fresh ? 'Live conditions' : 'Saved conditions';
+    statusText = state + ' · Checked ' + shortDate(savedAt) + ', ' + clock(savedAt);
+  }
+  if (status.textContent !== statusText) status.textContent = statusText;
+  status.hidden = !statusText;
+  renderPills(card, trips, chosen, date, trips.length ? '' : timetableNote || emptyDay);
+  return { summary, trips };
+}
+
+function render() {
+  const { ports, dateInput } = activeCard;
+  const from = ports.from.value;
+  const to = ports.to.value;
+  const direction = from + to;
+  const route = directions[direction];
+  const date = dateInput.value;
+  const start = midnight(date);
+  const now = Date.now();
+  const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
+  const timetableNote = validDate ? '' : start === null ? 'Choose a sailing date.' : schedule
+    ? 'The saved timetable covers ' + shortDate(midnight(schedule.validFrom)) + ' to ' + shortDate(midnight(schedule.validTo)) + '.'
+    : scheduleRequest ? 'Loading timetable…' : 'The timetable is unavailable. Reopen Coast Easy while online to save a copy.';
+  syncRouteCards(direction);
+  const { summary, trips } = renderCard(activeCard, date, start, now, timetableNote);
+  for (const card of visibleCards) {
+    if (card !== activeCard) renderCard(card, date, start, now, timetableNote);
+  }
+  updateMap({ from, to, summary });
   byId('trip-records').hidden = !route;
   conditionsLink.href = route?.conditions ?? conditionsIndex;
-  const needsBooking = direction === 'HSBNAN';
-  const travelNotice = byId('trip-booking');
-  travelNotice.hidden = !needsBooking && !route?.passengerOnly;
-  travelNotice.textContent = needsBooking ? 'Vehicle booking required' : 'Foot passengers only';
-  byId('trip-booking-details').hidden = !needsBooking;
+  byId('trip-booking-details').hidden = direction !== 'HSBNAN';
   if (!route) {
-    renderPills([], null, direction, date);
     byId('trip-timetable-date').textContent = '';
     byId('trip-timetable').replaceChildren();
     byId('trip-history-count').textContent = '';
     byId('trip-history').replaceChildren();
     return;
   }
-  const source = conditions.routes[direction];
-  const fresh = Boolean(online && source?.available && isFresh(source.observedAt, now));
-  byId('trip-info').hidden = !fresh;
-  const status = byId('trip-freshness');
-  const savedAt = Number.isFinite(source?.observedAt) ? localNow(source.observedAt) : null;
-  status.dataset.live = String(fresh);
-  if (savedAt !== null) {
-    const state = !navigator.onLine ? 'Offline' : fresh ? 'Live conditions' : 'Saved conditions';
-    status.textContent = state + ' · Checked ' + shortDate(savedAt) + ', ' + clock(savedAt);
-  } else {
-    status.textContent = navigator.onLine ? '' : 'Offline · Saved timetable';
-  }
-  status.hidden = !status.textContent;
   renderHistory(direction, now);
-
   byId('trip-timetable-date').textContent = validDate ? shortDate(start) : '';
   if (!validDate) {
-    renderPills([], null, direction, date, timetableNote);
     fillTable(byId('trip-timetable'), [], [], timetableNote);
     return;
   }
@@ -438,7 +464,6 @@ function render() {
     trip.cancelled ? '—' : [timeWithDay(trip.effectiveArrival, date), arrivalLabel(trip)],
     trip.status,
   ]), emptyDay);
-  renderPills(trips, chosen, direction, date, trips.length ? '' : emptyDay);
 }
 
 async function json(url, timeout = 6000) {
@@ -477,8 +502,6 @@ async function refresh() {
 function loadSchedule() {
   scheduleRequest ??= json('/sailings-schedule.json').then((value) => {
     schedule = value;
-    dateInput.min = value.validFrom;
-    dateInput.max = value.validTo;
     render();
   }).catch(() => {
     scheduleRequest = undefined;
@@ -500,27 +523,28 @@ function editPlan() {
 
 export function mapPortAction(port) {
   if (!Object.hasOwn(terminals, port)) return null;
-  const anchor = portInputs[routeAnchor]?.value;
+  const anchor = activeCard.ports[routeAnchor]?.value;
   if (port === anchor) return routeAnchor;
   return anchor && connectedPorts(anchor, routeAnchor).includes(port) ? oppositePort(routeAnchor) : 'from';
 }
 
 export function chooseMapPort(port) {
   const side = mapPortAction(port);
-  if (!side || portInputs[side].value === port) return;
-  const direction = side === 'from' ? port + toInput.value : fromInput.value + port;
+  const { ports } = activeCard;
+  if (!side || ports[side].value === port) return;
+  const direction = side === 'from' ? port + ports.to.value : ports.from.value + port;
   if (side !== routeAnchor && directions[direction]) {
-    portInputs[side].value = port;
+    ports[side].value = port;
   } else {
     routeAnchor = 'from';
-    setPortOptions('from', allPorts, port);
-    setConnectedPorts('');
+    setPortOptions(activeCard, 'from', allPorts, port);
+    setConnectedPorts(activeCard, '');
   }
   editPlan();
 }
 
 routeCards.addEventListener('click', (event) => {
-  const preview = event.target.closest('.route-preview');
+  const preview = event.target.closest('.sailings-layout.is-adjacent');
   if (!preview) return;
   routeCards.focus({ preventScroll: true });
   scrollToRoute(preview);
@@ -528,7 +552,8 @@ routeCards.addEventListener('click', (event) => {
 routeCards.addEventListener('keydown', (event) => {
   if (event.target !== routeCards || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  scrollToRoute(event.key === 'ArrowLeft' ? plannerCard.previousElementSibling : plannerCard.nextElementSibling);
+  const { element } = activeCard;
+  scrollToRoute(event.key === 'ArrowLeft' ? element.previousElementSibling : element.nextElementSibling);
 });
 if ('onscrollend' in routeCards) {
   routeCards.addEventListener('scrollend', selectSnappedRoute);
@@ -552,48 +577,58 @@ if ('onscrollend' in routeCards) {
   }
 }
 
-pills.addEventListener('click', (event) => {
-  const pill = event.target.closest('.trip-pill:not(:disabled)');
-  if (!pill) return;
-  preferredDeparture = Number(pill.dataset.departure);
-  render();
-});
-pills.addEventListener('keydown', (event) => {
-  if (event.target !== pills || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-  event.preventDefault();
-  const step = event.key === 'ArrowLeft' ? -1 : 1;
-  const stops = Array.from(pills.children, pillScrollPosition);
-  if (step < 0) stops.reverse();
-  const left = stops.find((stop) => (stop - pills.scrollLeft) * step > 1);
-  if (left !== undefined) pills.scrollTo({ left, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-});
-new ResizeObserver(updatePillTabStop).observe(pills);
-
-for (const side of ['from', 'to']) {
-  portInputs[side].addEventListener('change', () => {
-    if (!routeAnchor || !portInputs[routeAnchor].value) routeAnchor = side;
-    if (routeAnchor === side) setConnectedPorts();
+function bindCardControls(card) {
+  const { ports, pills, dateInput, swap } = card;
+  pills.addEventListener('click', (event) => {
+    const pill = event.target.closest('.trip-pill:not(:disabled)');
+    if (!pill) return;
+    preferredDeparture = Number(pill.dataset.departure);
+    render();
+  });
+  pills.addEventListener('keydown', (event) => {
+    if (event.target !== pills || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowLeft' ? -1 : 1;
+    const stops = Array.from(pills.children, (pill) => pillScrollPosition(pills, pill));
+    if (step < 0) stops.reverse();
+    const left = stops.find((stop) => (stop - pills.scrollLeft) * step > 1);
+    if (left !== undefined) pills.scrollTo({ left, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  });
+  for (const side of ['from', 'to']) {
+    ports[side].addEventListener('change', () => {
+      if (!routeAnchor || !ports[routeAnchor].value) routeAnchor = side;
+      if (routeAnchor === side) setConnectedPorts(card);
+      editPlan();
+    });
+  }
+  swap.addEventListener('click', () => {
+    const reversed = ports.to.value + ports.from.value;
+    routeAnchor = oppositePort(routeAnchor);
+    setCardDirection(card, reversed);
     editPlan();
   });
+  dateInput.closest('label')?.addEventListener('click', (event) => {
+    if (event.target === dateInput || typeof dateInput.showPicker !== 'function') return;
+    dateInput.focus({ preventScroll: true });
+    try {
+      dateInput.showPicker();
+      event.preventDefault();
+    } catch {
+      // Let the label activate the input if the browser cannot open the picker here.
+    }
+  });
+  dateInput.addEventListener('input', editPlan);
 }
-swapPorts.addEventListener('click', () => {
-  const swapped = { from: toInput.value, to: fromInput.value };
-  routeAnchor = oppositePort(routeAnchor);
-  setPortOptions(routeAnchor, allPorts, swapped[routeAnchor]);
-  setConnectedPorts(swapped[oppositePort(routeAnchor)]);
-  editPlan();
+
+const pillResize = new ResizeObserver((entries) => {
+  for (const { target } of entries) updatePillTabStop(target);
 });
-dateInput.closest('label')?.addEventListener('click', (event) => {
-  if (event.target === dateInput || typeof dateInput.showPicker !== 'function') return;
-  dateInput.focus({ preventScroll: true });
-  try {
-    dateInput.showPicker();
-    event.preventDefault();
-  } catch {
-    // Let the label activate the input if the browser cannot open the picker here.
-  }
-});
-dateInput.addEventListener('input', editPlan);
+activeCard = createRouteCard(initialCard);
+visibleCards = [activeCard];
+activeCard.dateInput.value = dateOf(localNow());
+setPortOptions(activeCard, 'from', allPorts);
+setPortOptions(activeCard, 'to', allPorts);
+
 window.addEventListener('offline', () => render());
 window.addEventListener('online', loadSchedule);
 setInterval(() => { if (!document.hidden) void refresh(); }, 60_000);

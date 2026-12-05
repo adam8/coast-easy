@@ -61,8 +61,8 @@
               </div>
               <div class="trip-date-row">
                 <label class="trip-date-field" for="trip-date">
-                  <span id="trip-date-weekday"></span>
-                  <input id="trip-date" type="date" aria-label="Sailing date" aria-describedby="trip-date-weekday" required>
+                  <span class="trip-date-weekday" id="trip-date-weekday"></span>
+                  <input class="trip-date-input" id="trip-date" type="date" aria-label="Sailing date" aria-describedby="trip-date-weekday" required>
                   <span id="trip-mini-calendar" class="trip-mini-calendar" aria-hidden="true" hidden></span>
                 </label>
               </div>
@@ -73,6 +73,7 @@
             </div>
           </section>
 
+          <p class="map-sailing trip-summary" id="trip-summary" hidden></p>
           <div class="trip-service" id="trip-service" hidden>
             <p id="trip-freshness" class="trip-freshness" role="status"></p>
             <p class="trip-booking" id="trip-booking" hidden>Vehicle booking required</p>
