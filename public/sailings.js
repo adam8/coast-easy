@@ -188,7 +188,7 @@ export function timetable(schedule, direction, date, conditions, now, online) {
     else if (arrived) status = 'Arrived';
     else if (departed) status = 'Departed';
     else if (fresh && record.status === 'delayed') status = 'Delayed';
-    else if (past) status = 'Departure unconfirmed';
+    else if (past) status = '';
     return {
       ...trip, status, cancelled, expected, inferredArrival, estimatedDeparture,
       effectiveArrival: record?.actualArrival ?? expected ?? inferredArrival ?? trip.arrival,
