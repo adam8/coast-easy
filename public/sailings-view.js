@@ -1,5 +1,5 @@
 import {
-  clock, dateOf, departureDelay, directions, fetchConditions, isFresh, localNow,
+  clock, connectedPorts, dateOf, departureDelay, directions, fetchConditions, isFresh, localNow,
   mergeReports, midnight, minutesPerDay, shortDate, terminals, timetable, weekdayName,
 } from './sailings.js';
 
@@ -19,20 +19,34 @@ const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
+  BKY: 'Buckley Bay (Vancouver Island)',
   BOW: 'Snug Cove (Bowen Island)',
+  COR: 'Whaletown (Cortes Island)',
+  DNE: 'Gravelly Bay (Denman Island)',
   NAN: 'Departure Bay (Nanaimo)',
   DUK: 'Duke Point (Nanaimo)',
   ERL: 'Earls Cove (Sunshine Coast)',
   FUL: 'Fulford Harbour (Salt Spring Island)',
   GAB: 'Descanso Bay (Gabriola Island)',
   HSB: 'Horseshoe Bay (Vancouver)',
+  HRB: 'Heriot Bay (Quadra Island)',
+  HRN: 'Shingle Spit (Hornby Island)',
+  KTS: 'Keats Landing (Keats Island)',
   LNG: 'Langdale (Sunshine Coast)',
   CMX: 'Little River (Comox)',
+  NBN: 'New Brighton (Gambier Island)',
+  PLH: 'Long Harbour (Salt Spring Island)',
+  POB: 'Otter Bay (Pender Island)',
+  PSB: 'Sturdies Bay (Galiano Island)',
+  PST: 'Lyall Harbour (Saturna Island)',
+  PVB: 'Village Bay (Mayne Island)',
+  QDR: 'Quathiaski Cove (Quadra Island)',
   SLT: 'Saltery Bay (Powell River)',
   SWB: 'Swartz Bay (Victoria)',
   TSA: 'Tsawwassen (Vancouver)',
   PWR: 'Westview (Powell River)',
   TEX: 'Blubber Bay (Texada Island)',
+  VES: 'Vesuvius Bay (Salt Spring Island)',
 };
 let schedule;
 let scheduleRequest;
@@ -65,9 +79,7 @@ function setPortOptions(side, ports, preferred = portInputs[side].value) {
 function setConnectedPorts(preferred) {
   const otherSide = oppositePort(routeAnchor);
   const anchorPort = portInputs[routeAnchor].value;
-  const connected = anchorPort ? Object.values(directions)
-    .filter((direction) => direction[routeAnchor] === anchorPort)
-    .map((direction) => direction[otherSide]) : allPorts;
+  const connected = anchorPort ? connectedPorts(anchorPort, routeAnchor) : allPorts;
   setPortOptions(otherSide, connected, preferred);
 }
 
@@ -260,7 +272,9 @@ function render() {
   byId('trip-records').hidden = !route;
   conditionsLink.href = route?.conditions ?? conditionsIndex;
   const needsBooking = direction === 'HSBNAN';
-  byId('trip-booking').hidden = !needsBooking;
+  const travelNotice = byId('trip-booking');
+  travelNotice.hidden = !needsBooking && !route?.passengerOnly;
+  travelNotice.textContent = needsBooking ? 'Vehicle booking required' : 'Foot passengers only';
   byId('trip-booking-details').hidden = !needsBooking;
   if (!route) {
     renderPills([], null, direction, date);
@@ -364,19 +378,21 @@ function editPlan() {
 
 export function mapPortAction(port) {
   if (!Object.hasOwn(terminals, port)) return null;
-  return !toInput.value && directions[fromInput.value + port] ? 'to' : 'from';
+  const anchor = portInputs[routeAnchor]?.value;
+  if (port === anchor) return routeAnchor;
+  return anchor && connectedPorts(anchor, routeAnchor).includes(port) ? oppositePort(routeAnchor) : 'from';
 }
 
 export function chooseMapPort(port) {
   const side = mapPortAction(port);
-  if (!side || fromInput.value === port) return;
-  if (side === 'to') {
-    toInput.value = port;
+  if (!side || portInputs[side].value === port) return;
+  const direction = side === 'from' ? port + toInput.value : fromInput.value + port;
+  if (side !== routeAnchor && directions[direction]) {
+    portInputs[side].value = port;
   } else {
-    const destination = fromInput.value ? '' : toInput.value;
     routeAnchor = 'from';
     setPortOptions('from', allPorts, port);
-    setConnectedPorts(destination);
+    setConnectedPorts('');
   }
   editPlan();
 }

@@ -1,40 +1,24 @@
+import { durations, terminals } from './sailing-connections.js';
+
 const capacityConditionsUrl = 'https://bcferriesapi.ca/v2/capacity/';
 const nonCapacityConditionsUrl = 'https://bcferriesapi.ca/v2/noncapacity/';
-export const terminals = {
-  BOW: 'Snug Cove',
-  CMX: 'Comox (Little River)',
-  NAN: 'Departure Bay',
-  NAH: 'Nanaimo Harbour',
-  DUK: 'Duke Point',
-  ERL: 'Earls Cove',
-  FUL: 'Fulford Harbour',
-  GAB: 'Descanso Bay',
-  HSB: 'Horseshoe Bay',
-  LNG: 'Langdale',
-  PWR: 'Powell River (Westview)',
-  SLT: 'Saltery Bay',
-  TEX: 'Blubber Bay',
-  TSA: 'Tsawwassen',
-  SWB: 'Swartz Bay',
-};
-const routes = [
-  ['NAN', 'HSB', 100],
-  ['TSA', 'SWB', 95],
-  ['TSA', 'DUK', 120],
-  ['HSB', 'LNG', 40],
-  ['CMX', 'PWR', 90],
-  ['SLT', 'ERL', 50],
-  ['HSB', 'BOW', 20],
-  ['PWR', 'TEX', 40],
-  ['NAH', 'GAB', 25],
-  ['SWB', 'FUL', 35],
-];
-export const directions = Object.fromEntries(routes.flatMap(([a, b, duration]) =>
-  [[a, b], [b, a]].map(([from, to]) => [from + to, {
-    from, to, duration,
-    conditions: `https://www.bcferries.com/current-conditions/${from}-${to}`,
-  }]),
-));
+const passengerOnlyPorts = new Set(['KTS', 'NBN']);
+export { terminals };
+export const directions = Object.fromEntries(Object.entries(durations).map(([code, duration]) => {
+  const from = code.slice(0, 3);
+  const to = code.slice(3);
+  const passengerOnly = passengerOnlyPorts.has(from) || passengerOnlyPorts.has(to);
+  const conditions = passengerOnly
+    ? 'https://www.bcferries.com/current-conditions/departures'
+    : `https://www.bcferries.com/current-conditions/${from}-${to}`;
+  return [code, { from, to, duration, passengerOnly, conditions }];
+}));
+
+export function connectedPorts(port, side) {
+  const otherSide = side === 'from' ? 'to' : 'from';
+  return Object.values(directions).filter((route) => route[side] === port).map((route) => route[otherSide]);
+}
+
 export const freshFor = 10 * 60_000;
 export const minutesPerDay = 1440;
 const minute = 60_000;

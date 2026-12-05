@@ -1,5 +1,5 @@
 /* global self, caches */
-const cacheName = 'coast-easy-shell-v87';
+const cacheName = 'coast-easy-shell-v88';
 const vesselPhotoPath = /^\/vessels\/[A-Z0-9]+\.webp$/;
 const vesselPhotoCache = 'coast-easy-vessel-photos-v1';
 const assets = new Map([
@@ -15,6 +15,7 @@ const assets = new Map([
   ['/style.css', /text\/css/i],
   ['/sailings.css', /text\/css/i],
   ['/sailings.js', /javascript/i],
+  ['/sailing-connections.js', /javascript/i],
   ['/sailings-view.js', /javascript/i],
   ['/sailings-schedule.json', /json/i],
   ['/manifest.webmanifest', /json|octet-stream/i],

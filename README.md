@@ -22,20 +22,15 @@ Vessel detail cards show Wikimedia Commons photos where available. Each thumbnai
 
 To install Coast Easy, use the **Install** button when it appears or your browser's app installation menu. On iPhone and iPad, use Safari's **Share → Add to Home Screen**. The installed app opens in its own window and uses the same offline data.
 
-The sailing planner covers ten crossings in both directions:
-
-- Horseshoe Bay–Departure Bay, Tsawwassen–Swartz Bay, and Tsawwassen–Duke Point
-- Horseshoe Bay–Langdale and Saltery Bay–Earls Cove
-- Comox (Little River)–Powell River (Westview) and Westview–Blubber Bay (Texada Island)
-- Horseshoe Bay–Snug Cove (Bowen Island), Nanaimo Harbour–Descanso Bay (Gabriola Island), and Swartz Bay–Fulford Harbour (Salt Spring Island)
+The sailing planner covers 43 terminal pairs, including the major routes, Southern Gulf Islands, Denman and Hornby, Quadra and Cortes, the Port McNeill triangle, and Haida Gwaii. It offers directions and dates published in the BC Ferries timetable.
 
 Choose a departure date and swipe through its scheduled departure and arrival times. Select a sailing to see its crossing and the latest available arrival estimate on the map. The planner uses fresh estimates from the [BC Ferries API community feed](https://bcferriesapi.ca/) when available and the saved timetable offline. For a ferry already underway with no published ETA, it can estimate arrival from the reported departure and the scheduled crossing time. The timetable labels the source of each arrival time and displays scheduled and reported departures.
 
 The Node server polls conditions every minute and keeps up to 30 days of departures observed while it is running in `data/observed-sailings.sqlite`. A static build stores the reports it sees while Coast Easy is open. To update the bundled timetable, download the [BC Ferries GTFS ZIP](https://data.trilliumtransit.com/gtfs/bcferries-bc-ca/bcferries-bc-ca.zip), run `python3 scripts/import-sailings.py path/to/feed.zip`, and rebuild.
 
-Routes and terminal coordinates come from the [BC Ferries GTFS feed](https://www.transit.land/feeds/f-c0-bcferries~bc~ca) dated November 11, 2026. The basemap uses [OpenFreeMap](https://openfreemap.org/), OpenMapTiles and OpenStreetMap data. The fallback coastline uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
+Route lines, terminal coordinates, and timetables come from the [BC Ferries GTFS feed](https://www.transit.land/feeds/f-c0-bcferries~bc~ca). The basemap uses [OpenFreeMap](https://openfreemap.org/), OpenMapTiles and OpenStreetMap data. The fallback coastline uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
 
-On phones, the sailing planner floats over the chart. Select a port to frame it and its available crossings on the map. Selecting both ports frames the chosen crossing. **Recenter map** returns to that view. **Map options** contains zoom controls, the region picker, and a toggle for other ferry routes.
+On phones, the sailing planner floats over the chart. Tap a terminal to frame and highlight its connections. If there is one destination, the planner fills it in. If there are several, tap a highlighted terminal to select the crossing. **Recenter map** returns to that view. **Map options** contains zoom controls, the region picker, and a toggle for other ferry routes.
 
 Choose **Salish Sea (Protomaps pilot)** under **Map options** to try the regional basemap. The pilot covers the major crossings from zoom 0 through 12. **Download Salish Sea map** saves the 15.4 MB archive on the current device. The app renders the pilot labels locally and can reopen the saved map offline.
 

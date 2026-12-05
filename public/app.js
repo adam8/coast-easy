@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, supplementalPosition } from './open-waters.js';
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
-import { directions, terminals } from './sailings.js';
+import { connectedPorts, terminals } from './sailings.js';
 import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
 import { setupVesselHistory } from './vessel-history.js';
 import { vesselPhotos } from './vessel-photos.js';
@@ -123,6 +123,7 @@ let listSignature = '';
 let renderQueued = false;
 let tripPorts;
 let plannedCrossing;
+let plannedTerminals = [];
 let cameraFocus = 'region';
 let layoutFrame = 0;
 let drawerExit;
@@ -696,38 +697,22 @@ function terminalPoint(name) {
   return geography.terminals.features.find(({ properties }) => properties.name === name)?.geometry.coordinates;
 }
 
-function findCrossing(from, to) {
-  if (!geography || !from || !to) return null;
-  const route = geography.routes.features.find(({ properties }) =>
-    (properties.from === from && properties.to === to) || (properties.from === to && properties.to === from));
-  if (!route) return null;
-  const [origin, destination] = [from, to].map(terminalPoint);
-  const lines = route.geometry.coordinates;
-  if (!origin || !destination || lines.length === 1) return { type: 'LineString', coordinates: lines[0] };
-  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const endpointDistance = (line) => Math.min(
-    distance(origin, line[0]) + distance(destination, line.at(-1)),
-    distance(destination, line[0]) + distance(origin, line.at(-1)),
-  );
-  const [coordinates] = [...lines].sort((a, b) => endpointDistance(a) - endpointDistance(b));
-  return { type: 'LineString', coordinates };
+function updatePlannedCrossings() {
+  const { from, to } = tripPorts ?? {};
+  const destinations = from && !to ? connectedPorts(from, 'from') : [];
+  const origins = to && !from ? connectedPorts(to, 'to') : [];
+  const pairs = from && to ? [[from, to]] : [
+    ...destinations.map((port) => [from, port]),
+    ...origins.map((port) => [port, to]),
+  ];
+  plannedTerminals = [from, to, ...destinations, ...origins].filter(Boolean).map(mapTerminalName);
+  const coordinates = pairs.map(([origin, destination]) => geography?.crossings?.[origin + destination]).filter(Boolean);
+  plannedCrossing = coordinates.length ? { type: 'MultiLineString', coordinates } : null;
 }
 
 function planPoints() {
-  if (!geography || !tripPorts) return [];
-  const { from, to } = tripPorts;
-  if (from && to) return [terminalPoint(from), terminalPoint(to), ...(plannedCrossing?.coordinates ?? [])].filter(Boolean);
-
-  const terminal = from ?? to;
-  const port = mapTerminalCodes.get(terminal);
-  if (!port) return [];
-  const points = [terminalPoint(terminal)];
-  for (const direction of Object.values(directions)) {
-    if ((from ? direction.from : direction.to) !== port) continue;
-    const other = mapTerminalName(from ? direction.to : direction.from);
-    points.push(terminalPoint(other), ...(findCrossing(terminal, other)?.coordinates ?? []));
-  }
-  return points.filter(Boolean);
+  if (!geography) return [];
+  return [...plannedTerminals.map(terminalPoint), ...(plannedCrossing?.coordinates.flat() ?? [])].filter(Boolean);
 }
 
 function fitPlan() {
@@ -776,16 +761,15 @@ function updateMapLayout() {
 function updateSailingMap({ from, to, summary }) {
   if (sailingSummary.textContent !== summary) sailingSummary.textContent = summary;
   sailingSummary.hidden = !summary;
-  const [origin, destination] = [from, to].map(mapTerminalName);
-  if (origin !== tripPorts?.from || destination !== tripPorts?.to) {
+  if (from !== tripPorts?.from || to !== tripPorts?.to) {
     terminalPopup?.remove();
-    tripPorts = { from: origin, to: destination };
-    plannedCrossing = findCrossing(origin, destination);
+    tripPorts = { from, to };
+    updatePlannedCrossings();
     const crossing = byId('map-crossing');
     crossing.textContent = from && to ? `${terminals[from]} → ${terminals[to]}` : '';
     crossing.hidden = !from || !to;
     updateCrossingLayers();
-    if (origin || destination) focusPlan();
+    if (from || to) focusPlan();
     else if (cameraFocus === 'plan') cameraFocus = null;
   }
 }
@@ -793,8 +777,7 @@ function updateSailingMap({ from, to, summary }) {
 function updateCrossingLayers() {
   if (!map?.getSource('planned-crossing')) return;
   map.getSource('planned-crossing').setData(plannedCrossing ?? emptyFeatures);
-  const names = [tripPorts?.from, tripPorts?.to].filter(Boolean);
-  const isPlanned = ['in', ['get', 'name'], ['literal', names]];
+  const isPlanned = ['in', ['get', 'name'], ['literal', plannedTerminals]];
   map.setFilter('terminal-points', ['!', isPlanned]);
   map.setFilter('terminal-labels', ['!', isPlanned]);
   map.setFilter('planned-terminal-points', isPlanned);
@@ -1538,7 +1521,7 @@ try {
   const saved = loadReports();
   const snapshot = backend?.value ?? bundled.value;
   geography = routes;
-  plannedCrossing = findCrossing(tripPorts?.from, tripPorts?.to);
+  updatePlannedCrossings();
   state.mode = backend ? snapshot.mode : (saved ? 'live' : 'replay');
   state.offline = !navigator.onLine || bundled.offline;
   if (state.mode === 'live') state.reports = new Map((saved ?? []).map((report) => [report.id, report]));
