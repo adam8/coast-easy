@@ -290,6 +290,7 @@ function render() {
   }
   const source = conditions.routes[direction];
   const fresh = Boolean(online && source?.available && isFresh(source.observedAt, now));
+  byId('trip-info').hidden = !fresh;
   const status = byId('trip-freshness');
   const savedAt = Number.isFinite(source?.observedAt) ? localNow(source.observedAt) : null;
   status.dataset.live = String(fresh);
