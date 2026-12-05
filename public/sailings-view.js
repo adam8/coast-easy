@@ -16,6 +16,8 @@ const dateWeekday = byId('trip-date-weekday');
 const miniCalendar = byId('trip-mini-calendar');
 const pills = byId('trip-pills');
 const pillsMessage = byId('trip-pills-message');
+const routeCards = byId('route-cards');
+const plannerCard = routeCards.querySelector('.sailings-layout');
 const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,6 +62,7 @@ let renderedDay;
 let displayedDate;
 let updateMap;
 let routeAnchor;
+let displayedRoute;
 
 dateInput.value = dateOf(localNow());
 const allPorts = Object.keys(terminals).sort((a, b) => portName(a).localeCompare(portName(b)));
@@ -71,6 +74,15 @@ function portName(code) {
 }
 
 const oppositePort = (side) => side === 'from' ? 'to' : 'from';
+const routeOrder = Object.fromEntries(['from', 'to'].map((side) => [
+  side, Object.keys(directions).sort((a, b) => {
+    const first = directions[a];
+    const second = directions[b];
+    const other = oppositePort(side);
+    return portName(first[side]).localeCompare(portName(second[side]))
+      || portName(first[other]).localeCompare(portName(second[other]));
+  }),
+]));
 
 function setPortOptions(side, ports, preferred = portInputs[side].value) {
   const input = portInputs[side];
@@ -90,6 +102,58 @@ function element(tag, text, className) {
   if (text) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function routeCardOffset(card) {
+  const rail = routeCards.getBoundingClientRect();
+  const bounds = card.getBoundingClientRect();
+  return bounds.left + bounds.width / 2 - (rail.left + rail.width / 2);
+}
+
+function makeRoutePreview(direction) {
+  const { from, to } = directions[direction];
+  const card = element('button', '', 'route-preview');
+  card.type = 'button';
+  card.tabIndex = -1;
+  card.dataset.direction = direction;
+  card.append(element('span', terminals[from]), element('span', '→ ' + terminals[to]));
+  return card;
+}
+
+function renderRouteCards(direction) {
+  const selected = directions[direction];
+  const key = selected ? routeAnchor + ':' + direction : '';
+  if (key === displayedRoute) return;
+  displayedRoute = key;
+  for (const preview of routeCards.querySelectorAll('.route-preview')) preview.remove();
+  routeCards.classList.toggle('is-browsable', Boolean(selected));
+  routeCards.tabIndex = selected ? 0 : -1;
+  if (!selected) {
+    routeCards.setAttribute('aria-label', 'Browse crossings');
+    return;
+  }
+
+  const order = routeOrder[routeAnchor];
+  const index = order.indexOf(direction);
+  if (index > 0) plannerCard.before(makeRoutePreview(order[index - 1]));
+  if (index < order.length - 1) plannerCard.after(makeRoutePreview(order[index + 1]));
+  routeCards.setAttribute('aria-label', `Browse crossings. ${terminals[selected.from]} to ${terminals[selected.to]}`);
+  routeCards.scrollLeft += routeCardOffset(plannerCard);
+}
+
+function selectSnappedRoute() {
+  const activeDistance = Math.abs(routeCardOffset(plannerCard));
+  const preview = Array.from(routeCards.querySelectorAll('.route-preview'))
+    .find((card) => Math.abs(routeCardOffset(card)) < activeDistance);
+  if (!preview) return;
+  const route = directions[preview.dataset.direction];
+  setPortOptions(routeAnchor, allPorts, route[routeAnchor]);
+  setConnectedPorts(route[oppositePort(routeAnchor)]);
+  editPlan();
+}
+
+function scrollToRoute(card) {
+  if (card) routeCards.scrollBy({ left: routeCardOffset(card), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
 }
 
 function loadSaved() {
@@ -250,6 +314,7 @@ function render() {
   renderPortValue(toInput);
   const direction = fromInput.value + toInput.value;
   const route = directions[direction];
+  renderRouteCards(direction);
   const date = dateInput.value;
   const start = midnight(date);
   const now = Date.now();
@@ -401,6 +466,39 @@ export function chooseMapPort(port) {
     setConnectedPorts('');
   }
   editPlan();
+}
+
+routeCards.addEventListener('click', (event) => {
+  const preview = event.target.closest('.route-preview');
+  if (!preview) return;
+  routeCards.focus({ preventScroll: true });
+  scrollToRoute(preview);
+});
+routeCards.addEventListener('keydown', (event) => {
+  if (event.target !== routeCards || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  scrollToRoute(event.key === 'ArrowLeft' ? plannerCard.previousElementSibling : plannerCard.nextElementSibling);
+});
+if ('onscrollend' in routeCards) {
+  routeCards.addEventListener('scrollend', selectSnappedRoute);
+} else {
+  let scrollIdle;
+  let touching = false;
+  const settleScroll = () => {
+    clearTimeout(scrollIdle);
+    if (!touching) scrollIdle = setTimeout(selectSnappedRoute, 150);
+  };
+  routeCards.addEventListener('scroll', settleScroll, { passive: true });
+  routeCards.addEventListener('touchstart', () => {
+    touching = true;
+    settleScroll();
+  }, { passive: true });
+  for (const event of ['touchend', 'touchcancel']) {
+    routeCards.addEventListener(event, () => {
+      touching = false;
+      settleScroll();
+    }, { passive: true });
+  }
 }
 
 pills.addEventListener('click', (event) => {
