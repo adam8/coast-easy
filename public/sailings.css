@@ -17,9 +17,9 @@
 .trip-summary { display: none; }
 .trip-settings,
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-.trip-settings { padding: 4px 13px 10px; }
+.trip-settings { padding: 4px 0 10px; }
 .map-section h2 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.04em; font-size: 1.25rem; }
-.trip-date-row { container-type: inline-size; width: min(100%, 312px); min-width: 0; margin-inline: auto; padding-block: 4px; }
+.trip-date-row { container-type: inline-size; width: 100%; min-width: 0; margin-inline: auto; padding-block: 4px; }
 .trip-date-strip {
   --date-peek: clamp(28px, calc((100cqi - 176px) / 2), 43px);
   display: flex;
