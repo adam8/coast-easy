@@ -300,43 +300,6 @@ function renderFeed() {
   }
 }
 
-function renderSpeed(speedChart, report) {
-  const width = Math.max(1, Math.round(speedChart.clientWidth));
-  const height = 37;
-  const ratio = devicePixelRatio || 1;
-  speedChart.width = width * ratio;
-  speedChart.height = height * ratio;
-  const ctx = speedChart.getContext('2d');
-  ctx.scale(ratio, ratio);
-  const end = report?.position.time ?? state.now;
-  const points = recentTrail(report?.trail ?? [], end).filter((point) => Number.isFinite(point.speed));
-  ctx.strokeStyle = '#dce7f0';
-  ctx.beginPath();
-  ctx.moveTo(0, height - 3);
-  ctx.lineTo(width, height - 3);
-  ctx.stroke();
-  if (points.length < 2) {
-    ctx.font = '12px DM Sans, Arial, sans-serif';
-    ctx.fillStyle = '#576f84';
-    ctx.fillText('Awaiting speed history', 0, 22, width);
-    return;
-  }
-  const maxSpeed = Math.max(8, ...points.map(({ speed }) => speed)) * 1.12;
-  let previous = null;
-  ctx.strokeStyle = '#17558f';
-  ctx.lineWidth = 1.8;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (const point of points) {
-    const x = Math.max(1, Math.min(width - 1, (1 - (end - point.time) / trailWindow) * width));
-    const y = height - 4 - (point.speed / maxSpeed) * (height - 8);
-    if (!previous || point.time - previous.time > 2 * minute) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-    previous = point;
-  }
-  ctx.stroke();
-}
-
 function createVesselCard(vessel) {
   const element = vesselTemplate.content.firstElementChild.cloneNode(true);
   for (const item of element.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
@@ -360,9 +323,6 @@ function createVesselCard(vessel) {
     speed: element.querySelector('[data-reading="speed"]'),
     course: element.querySelector('[data-reading="course"]'),
     seen: element.querySelector('[data-reading="seen"]'),
-    chartArea: element.querySelector('.chart-area'),
-    chartWindow: element.querySelector('.chart-window'),
-    chart: element.querySelector('canvas'),
   };
 }
 
@@ -378,11 +338,6 @@ function updateVesselCard(card, vessel, selected) {
   card.speed.textContent = Number.isFinite(position?.speed) ? position.speed.toFixed(1) + ' kn' : '—';
   card.course.textContent = direction(position?.course ?? position?.heading);
   card.seen.textContent = position ? elapsedLabel(position.time) : historyFrame ? 'No report' : 'Awaiting';
-  card.chartArea.hidden = Boolean(historyFrame);
-  if (!historyFrame) {
-    card.chartWindow.textContent = state.mode === 'live' ? '15 min before last report' : '15 min';
-    renderSpeed(card.chart, report);
-  }
   if (!selected) return;
   const positionSource = !position ? 'No position report for this vessel.'
     : historyFrame ? 'Recorded positions from Open Waters AIS.'
