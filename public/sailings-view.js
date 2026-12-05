@@ -11,6 +11,7 @@ const cardTemplate = initialCard.cloneNode(true);
 const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const dateBrowseDays = 7;
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
   BKY: 'Buckley Bay (Vancouver Island)',
@@ -107,12 +108,19 @@ function centerOffset(strip, item) {
 }
 
 function updateDateSelectionProgress(strip) {
-  const selected = strip.querySelector('.trip-date-field');
-  const selectedOffset = centerOffset(strip, selected);
-  for (const button of strip.querySelectorAll('.trip-date-neighbor:not([inert], [hidden])')) {
-    const offset = centerOffset(strip, button);
-    const distance = Math.abs(offset - selectedOffset);
-    const progress = distance ? Math.max(0, 1 - Math.abs(offset) / distance) : 0;
+  const bounds = strip.getBoundingClientRect();
+  const center = bounds.left + bounds.width / 2;
+  const dateWidth = strip.querySelector('.trip-date-field').getBoundingClientRect().width;
+  const spacing = dateWidth + Number.parseFloat(getComputedStyle(strip).columnGap);
+  const dates = Array.from(strip.querySelectorAll('.trip-date-neighbor:not([hidden])'), (button) => {
+    const bounds = button.getBoundingClientRect();
+    return { button, offset: bounds.left + bounds.width / 2 - center };
+  });
+  for (const { button, offset } of dates) {
+    const progress = spacing ? Math.max(0, 1 - Math.abs(offset) / spacing) : 0;
+    const side = offset < 0 ? 'before' : 'after';
+    if (button.dataset.peekSide !== side) button.dataset.peekSide = side;
+    if (progress > .15) renderFullNeighborDate(button);
     button.style.setProperty('--date-selection-progress', String(progress));
   }
 }
@@ -142,15 +150,15 @@ function createRouteCard(element) {
     swap: card.swap.querySelector('[data-icon="swap"]'),
     oneWay: card.swap.querySelector('[data-icon="arrow-right"]'),
   };
-  for (const step of [-1, 1]) {
-    const inner = card.dateStrip.querySelector(`[data-step="${step}"]`);
-    const outer = inner.cloneNode(true);
-    outer.dataset.step = String(step * 2);
-    outer.classList.add('trip-date-lookahead');
-    outer.inert = true;
-    outer.querySelector('.trip-date-full').remove();
-    if (step < 0) inner.before(outer);
-    else inner.after(outer);
+  for (const direction of [-1, 1]) {
+    let edge = card.dateStrip.querySelector(`[data-step="${direction}"]`);
+    for (let distance = 2; distance <= dateBrowseDays; distance++) {
+      const button = edge.cloneNode(true);
+      button.dataset.step = String(direction * distance);
+      if (direction < 0) edge.before(button);
+      else edge.after(button);
+      edge = button;
+    }
   }
   bindCardControls(card);
   pillResize.observe(card.pills);
@@ -370,6 +378,15 @@ function renderMiniCalendar(calendar, date) {
   calendar.replaceChildren(...days);
 }
 
+function renderFullNeighborDate(button) {
+  const date = button.dataset.date;
+  if (button.dataset.expandedDate === date) return;
+  const stamp = midnight(date);
+  button.querySelector('.trip-date-full .trip-date-weekday').textContent = weekdayName(stamp) + ', ' + shortDate(stamp);
+  renderMiniCalendar(button.querySelector('.trip-date-full .trip-mini-calendar'), date);
+  button.dataset.expandedDate = date;
+}
+
 function renderDateNeighbors(card, date, start) {
   const rangeKey = date + ':' + (schedule?.validFrom ?? '') + ':' + (schedule?.validTo ?? '');
   if (card.dateRangeKey === rangeKey) return;
@@ -385,12 +402,9 @@ function renderDateNeighbors(card, date, start) {
     const short = button.querySelector('.trip-date-short');
     short.firstElementChild.textContent = weekday.slice(0, 3);
     short.lastElementChild.textContent = String(Number(neighbor.slice(-2)));
-    if (!button.inert) {
-      const fullDate = weekday + ', ' + shortDate(stamp);
-      button.querySelector('.trip-date-full .trip-date-weekday').textContent = fullDate;
-      renderMiniCalendar(button.querySelector('.trip-date-full .trip-mini-calendar'), neighbor);
-      button.setAttribute('aria-label', `${step < 0 ? 'Previous day' : 'Next day'}, ${fullDate}`);
-    }
+    if (Math.abs(step) === 1) renderFullNeighborDate(button);
+    const label = step === -1 ? 'Previous day' : step === 1 ? 'Next day' : 'Sailing date';
+    button.setAttribute('aria-label', `${label}, ${weekday}, ${shortDate(stamp)}`);
   }
   card.dateStrip.scrollLeft += centerOffset(card.dateStrip, card.dateInput.closest('label'));
   updateDateSelectionProgress(card.dateStrip);
@@ -682,6 +696,7 @@ function bindCardControls(card) {
     if (card !== activeCard || !button || button.hidden) return;
     let previous;
     if (!reducedMotion.matches) {
+      renderFullNeighborDate(button);
       const bounds = button.getBoundingClientRect();
       previous = button.cloneNode(true);
       previous.removeAttribute('id');
@@ -700,7 +715,7 @@ function bindCardControls(card) {
     }
   };
   const moveToDate = (button) => {
-    if (!button || button.hidden || button.inert || card !== activeCard) return;
+    if (!button || button.hidden || card !== activeCard) return;
     if (reducedMotion.matches) {
       chooseDate(button);
       return;
@@ -717,9 +732,14 @@ function bindCardControls(card) {
   });
   onScrollSettled(dateStrip, () => {
     if (card !== activeCard) return;
-    const selectedDistance = Math.abs(centerOffset(dateStrip, dateField));
-    const neighbor = Array.from(dateStrip.querySelectorAll('.trip-date-neighbor:not([inert], [hidden])'))
-      .find((button) => Math.abs(centerOffset(dateStrip, button)) < selectedDistance);
+    let neighbor;
+    let nearestDistance = Math.abs(centerOffset(dateStrip, dateField));
+    for (const button of dateStrip.querySelectorAll('.trip-date-neighbor:not([hidden])')) {
+      const distance = Math.abs(centerOffset(dateStrip, button));
+      if (distance >= nearestDistance) continue;
+      nearestDistance = distance;
+      neighbor = button;
+    }
     chooseDate(neighbor);
   });
 }

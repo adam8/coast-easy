@@ -31,7 +31,7 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.trip-date-strip > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.trip-date-strip > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; }
 .trip-date-neighbor {
   position: relative;
   display: grid;
@@ -60,15 +60,7 @@
   pointer-events: none;
 }
 .trip-date-neighbor > span { position: relative; }
-.trip-date-neighbor[data-step^="-"] { justify-content: end; }
-.trip-date-strip > .trip-date-lookahead {
-  flex-basis: calc(var(--date-peek) - 5px);
-  overflow: hidden;
-  scroll-snap-align: none;
-}
-/* The extra previews fill the end padding without extending the swipe range. */
-.trip-date-lookahead[data-step="-2"] { margin-inline-start: calc(-1 * var(--date-peek)); }
-.trip-date-lookahead[data-step="2"] { margin-inline-end: calc(-1 * var(--date-peek)); }
+.trip-date-neighbor[data-peek-side="before"] { justify-content: end; }
 .trip-date-short { display: grid; justify-items: center; opacity: calc(1 - clamp(0, (var(--date-selection-progress, 0) - .15) * 3, 1)); }
 .trip-date-short span + span { font-size: .875rem; font-weight: 750; }
 .trip-date-neighbor > .trip-date-full {
