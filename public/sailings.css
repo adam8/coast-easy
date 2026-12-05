@@ -14,11 +14,10 @@
 .sailings-layout, .route-preview { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 .route-preview {
   display: grid;
-  place-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
   gap: 4px;
-  contain: size;
-  overflow: hidden;
-  padding: 8px;
+  padding: 5px 13px 9px;
   border: 1px solid var(--control-border);
   border-radius: 12px;
   background: var(--control-surface);
@@ -26,18 +25,41 @@
   text-align: center;
   font-weight: 750;
 }
-.route-preview-times { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
-.route-preview-times:empty { display: none; }
-.route-preview-times .trip-pill-times {
+.route-preview-ports {
   display: grid;
-  padding: 4px 6px;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  font-size: .9375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.route-preview-date { align-self: center; padding-block: 7px; font-size: .875rem; }
+.route-preview-times {
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  gap: 6px;
+}
+.route-preview-sailing {
+  display: grid;
+  flex: 1 1 0;
+  align-content: center;
+  min-height: 44px;
+  padding: 4px;
   border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--control-surface);
+}
+.route-preview-sailing.is-unavailable { color: var(--muted); border-color: var(--line); }
+.route-preview-sailing .trip-pill-times {
+  display: grid;
   font-size: .8125rem;
   line-height: 1.15;
   white-space: nowrap;
 }
+.route-preview-note { color: var(--muted); font-size: .875rem; font-weight: 500; }
 .trip-settings,
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .trip-settings { padding: 4px 13px 10px; }

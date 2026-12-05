@@ -21,6 +21,9 @@ const plannerCard = routeCards.querySelector('.sailings-layout');
 const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const previewDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
+});
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
   BKY: 'Buckley Bay (Vancouver Island)',
@@ -117,9 +120,12 @@ function makeRoutePreview(direction) {
   card.tabIndex = -1;
   card.dataset.direction = direction;
   card.setAttribute('aria-label', `${terminals[from]} to ${terminals[to]}`);
+  const ports = element('span', '', 'route-preview-ports');
+  ports.append(element('span', portName(from)), element('span', '→'), element('span', portName(to)));
+  const date = element('time', '', 'route-preview-date');
   card.append(
-    element('span', terminals[from]),
-    element('span', '→ ' + terminals[to]),
+    ports,
+    date,
     element('span', '', 'route-preview-times'),
   );
   return card;
@@ -201,15 +207,35 @@ function hasRouteUpdates(direction) {
   return navigator.onLine && updatedRoutes.has(direction);
 }
 
-function renderRoutePreviewTimes(date, now, validDate) {
+const emptyDay = 'No sailings are scheduled for this date.';
+
+function renderRoutePreviews(date, start, now, timetableNote) {
   for (const preview of routeCards.querySelectorAll('.route-preview')) {
     const { direction } = preview.dataset;
-    const trips = validDate ? timetable(schedule, direction, date, conditions, now, hasRouteUpdates(direction)) : [];
-    const upcoming = trips.filter((trip) => trip.selectable).slice(0, 2);
+    const day = preview.querySelector('.route-preview-date');
+    day.textContent = start === null ? 'Choose a day' : previewDateFormat.format(start * 60_000);
+    if (start === null) day.removeAttribute('datetime');
+    else day.dateTime = date;
+
+    const trips = timetableNote ? [] : timetable(schedule, direction, date, conditions, now, hasRouteUpdates(direction));
     const times = preview.querySelector('.route-preview-times');
-    times.replaceChildren(...upcoming.map((trip) => makeSailingTimes(
-      clock(trip.scheduled), clock(trip.arrival), dateOf(trip.arrival) === date ? '' : shortDate(trip.arrival),
-    )));
+    if (!trips.length) {
+      times.replaceChildren(element('span', timetableNote || emptyDay, 'route-preview-note'));
+      continue;
+    }
+    const next = trips.findIndex((trip) => trip.selectable);
+    const first = next < 0 ? Math.max(0, trips.length - 2) : next;
+    times.replaceChildren(...trips.slice(first, first + 2).map((trip) => {
+      const pill = element('span', '', 'route-preview-sailing');
+      pill.classList.toggle('is-unavailable', !trip.selectable);
+      pill.append(makeSailingTimes(
+        clock(trip.scheduled), clock(trip.arrival), dateOf(trip.arrival) === date ? '' : shortDate(trip.arrival),
+      ));
+      if (trip.status && trip.status !== 'Scheduled') {
+        pill.append(element('span', trip.status, 'trip-pill-status'));
+      }
+      return pill;
+    }));
   }
 }
 
@@ -350,7 +376,10 @@ function render() {
   oneWayArrow.hidden = !oneWay;
   renderDate(date, start);
   const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
-  renderRoutePreviewTimes(date, now, validDate);
+  const timetableNote = validDate ? '' : start === null ? 'Choose a sailing date.' : schedule
+    ? 'The saved timetable covers ' + shortDate(midnight(schedule.validFrom)) + ' to ' + shortDate(midnight(schedule.validTo)) + '.'
+    : scheduleRequest ? 'Loading timetable…' : 'The timetable is unavailable. Reopen Coast Easy while online to save a copy.';
+  renderRoutePreviews(date, start, now, timetableNote);
   const trips = route && validDate ? timetable(schedule, direction, date, conditions, now, online) : [];
   const chosen = trips.find((trip) => trip.selectable && trip.scheduled === preferredDeparture)
     ?? trips.find((trip) => trip.selectable);
@@ -396,15 +425,11 @@ function render() {
 
   byId('trip-timetable-date').textContent = validDate ? shortDate(start) : '';
   if (!validDate) {
-    const note = start === null ? 'Choose a sailing date.' : schedule
-      ? 'The saved timetable covers ' + shortDate(midnight(schedule.validFrom)) + ' to ' + shortDate(midnight(schedule.validTo)) + '.'
-      : scheduleRequest ? 'Loading timetable…' : 'The timetable is unavailable. Reopen Coast Easy while online to save a copy.';
-    renderPills([], null, direction, date, note);
-    fillTable(byId('trip-timetable'), [], [], note);
+    renderPills([], null, direction, date, timetableNote);
+    fillTable(byId('trip-timetable'), [], [], timetableNote);
     return;
   }
 
-  const emptyDay = 'No sailings are scheduled for this date.';
   fillTable(byId('trip-timetable'), ['Scheduled', 'Reported departure', 'Arrival', 'Status'], trips.map((trip) => [
     [timeWithDay(trip.scheduled, date), trip.report?.vessel],
     Number.isFinite(trip.report?.actual)
