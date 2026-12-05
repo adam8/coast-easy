@@ -2,9 +2,7 @@
 .sailings-layout { margin-bottom: 24px; }
 .trip-settings,
 .trip-table-section { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-.trip-settings { position: relative; padding: 4px 13px 10px; }
-.trip-info-button { position: absolute; inset-block-start: 3px; inset-inline-end: 4px; z-index: 1; }
-.trip-criteria { padding-inline-end: 32px; }
+.trip-settings { padding: 4px 13px 10px; }
 .map-section h2 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.04em; font-size: 1.25rem; }
 .trip-date-row { display: flex; justify-content: center; padding-block: 4px; }
 .trip-date-field { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding-inline: 8px; border-radius: 7px; cursor: pointer; }
@@ -42,6 +40,7 @@
 .trip-calendar-day { width: 3px; height: 3px; border-radius: 50%; background: #9bb0c5; }
 .trip-calendar-day.is-selected { width: 5px; height: 5px; background: var(--accent-ink); }
 .trip-service { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; margin-top: 4px; }
+.trip-service .info-button { margin-inline-start: auto; }
 .trip-booking { color: #634b28; font-size: .75rem; font-weight: 750; }
 .trip-freshness { color: var(--muted); font-size: .75rem; line-height: 1.1; letter-spacing: .03em; text-transform: uppercase; }
 .trip-freshness[data-live="true"] { color: var(--accent-ink); }

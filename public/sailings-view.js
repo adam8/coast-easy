@@ -273,7 +273,6 @@ function render() {
   updateMap({ from: fromInput.value, to: toInput.value, summary: timingUpdates.join(' · ') });
   byId('trip-sailing-step').hidden = !route;
   byId('trip-service').hidden = !route;
-  byId('trip-info').hidden = !route;
   byId('trip-records').hidden = !route;
   conditionsLink.href = route?.conditions ?? conditionsIndex;
   const needsBooking = direction === 'HSBNAN';
