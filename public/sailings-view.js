@@ -253,7 +253,7 @@ function render() {
   const start = midnight(date);
   const now = Date.now();
   const online = navigator.onLine && updatedRoutes.has(direction);
-  swapPorts.disabled = !route;
+  swapPorts.disabled = !route || !directions[toInput.value + fromInput.value];
   renderDate(date, start);
   const validDate = schedule && start !== null && date >= schedule.validFrom && date <= schedule.validTo;
   const trips = route && validDate ? timetable(schedule, direction, date, conditions, now, online) : [];
