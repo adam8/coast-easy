@@ -33,8 +33,9 @@
 }
 .trip-date-strip > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; }
 .trip-date-strip, .trip-pills {
-  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 70%), #000 25px, #000 calc(100% - 25px), rgb(0 0 0 / 70%));
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 70%), #000 25px, #000 calc(100% - 25px), rgb(0 0 0 / 70%));
+  --strip-edge-fade: linear-gradient(to right, rgb(0 0 0 / 30%), #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 30%));
+  -webkit-mask-image: var(--strip-edge-fade);
+  mask-image: var(--strip-edge-fade);
 }
 .trip-date-field, .trip-date-neighbor {
   --date-selection-progress: 0;
