@@ -43,6 +43,7 @@ TERMINALS = {
     "PEN": ("Penelakut Island",),
     "PLH": ("Salt Spring Island (Long Harbour)", "Long Harbour"),
     "POB": ("Otter Bay (Pender Island)", "Otter Bay"),
+    "PPH": ("Port Hardy (Bear Cove)", "Port Hardy"),
     "PPR": ("Prince Rupert",),
     "PSB": ("Sturdies Bay (Galiano Island)", "Sturdies Bay"),
     "PSK": ("Skidegate (Graham Island)", "Skidegate"),
@@ -68,7 +69,7 @@ STOP_CODES.update({
 ROUTE_IDS = {
     "12393", "12394", "12395", "12396", "12397", "12400", "12401", "12402",
     "12405", "12422", "12425", "12426", "12427", "12428", "12429", "12430",
-    "12431", "12432", "12441", "12442", "12443", "12444",
+    "12431", "12432", "12434", "12441", "12442", "12443", "12444",
 }
 # Preserve approximate durations for original routes when a live report has no matching timetable entry.
 KNOWN_DURATIONS = {
@@ -180,6 +181,11 @@ def build(archive):
         if len(paths[direction]) < 2:
             raise ValueError(f"Missing route geometry for {direction}")
 
+    # The Inside Passage feed currently splits the full crossing into separate
+    # trips. Keep its direct route selectable without inventing sailings.
+    for direction in ("PPHPPR", "PPRPPH"):
+        durations.setdefault(direction, 1320)
+
     schedule = {
         "source": SOURCE, "feedVersion": info["feed_version"],
         "validFrom": first.isoformat(), "validTo": last.isoformat(),
@@ -210,5 +216,17 @@ if __name__ == "__main__":
     )
     geography_file = public / "geography.json"
     geography = json.loads(geography_file.read_text(encoding="utf-8"))
+    if "PPHPPR" not in paths or "PPRPPH" not in paths:
+        route = next(feature for feature in geography["routes"]["features"]
+                     if feature["properties"]["id"] == "12434")
+        terminals_by_name = {feature["properties"]["name"]: feature["geometry"]["coordinates"]
+                             for feature in geography["terminals"]["features"]}
+        hardy, rupert = terminals_by_name["Port Hardy"], terminals_by_name["Prince Rupert"]
+        def distance(a, b):
+            return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+        direct = min(route["geometry"]["coordinates"], key=lambda line:
+                     distance(line[0], hardy) + distance(line[-1], rupert))
+        paths.setdefault("PPHPPR", direct)
+        paths.setdefault("PPRPPH", list(reversed(direct)))
     geography["crossings"] = paths
     geography_file.write_text(compact(geography), encoding="utf-8")

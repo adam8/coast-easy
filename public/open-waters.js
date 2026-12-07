@@ -1,12 +1,12 @@
 const positionTypes = new Set(['PositionReport', 'StandardClassBPositionReport', 'ExtendedClassBPositionReport']);
-const powellRiverVessels = new Set(['ORCA', 'IDSC', 'ISKY']);
+const priorityVessels = new Set(['ORCA', 'IDSC', 'ISKY', 'NEXP', 'NADV']);
 export const supplementalMaxAge = 30 * 60_000;
 export const supplementalAttribution = '<a href="https://openwaters.io/ais/">Open Waters AIS</a>'
   + ' · Data: <a href="https://www.aishub.net">AISHub contributors</a>';
 
 export function supplementalFeedUrl(fleet, reports) {
   const lastReport = ({ id }) => reports.get(id)?.position.time ?? 0;
-  const priority = ({ id }) => Number(powellRiverVessels.has(id));
+  const priority = ({ id }) => Number(priorityVessels.has(id));
   const mmsis = fleet.filter(({ mmsi }) => mmsi)
     .sort((a, b) => priority(b) - priority(a) || lastReport(a) - lastReport(b))
     .slice(0, 10).map(({ mmsi }) => mmsi).sort((a, b) => a - b);

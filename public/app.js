@@ -55,7 +55,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const compactLayout = matchMedia('(max-width: 710px), (max-width: 950px) and (max-height: 500px)');
 const sidePlanner = matchMedia('(min-width: 640px) and (max-width: 950px) and (max-height: 500px)');
 const minute = 60_000;
-const mapTerminalNames = { CMX: 'Little River', PWR: 'Westview' };
+const mapTerminalNames = { CMX: 'Little River', PWR: 'Westview', PPH: 'Port Hardy' };
 const mapTerminalName = (code) => mapTerminalNames[code] ?? terminals[code];
 const mapTerminalCodes = new Map(Object.keys(terminals).map((code) => [mapTerminalName(code), code]));
 const terminalPointLayers = ['terminal-points', 'planned-terminal-points'];
@@ -620,7 +620,7 @@ function render() {
   renderFleet();
   renderDetails();
   renderMap();
-  if (pendingVesselFocus) {
+  if (pendingVesselFocus && mapReady) {
     const { id, zoomIn } = pendingVesselFocus;
     pendingVesselFocus = undefined;
     centerVessel(id, zoomIn);
@@ -636,9 +636,16 @@ function queueRender() {
 
 function selectVessel(id, zoomIn = false) {
   if (id) vesselSheet.reset();
+  const position = reportFor(id)?.position;
+  if (position && state.region === 'salish' &&
+      (position.lon < salishMapBounds[0][0] || position.lon > salishMapBounds[1][0] ||
+       position.lat < salishMapBounds[0][1] || position.lat > salishMapBounds[1][1])) {
+    state.region = mapRegion.value = 'coast';
+    refreshBasemap();
+  }
   state.selected = id;
   pendingVesselFocus = id ? { id, zoomIn } : undefined;
-  if (id && reportFor(id)?.position) cameraFocus = null;
+  if (id && position) cameraFocus = null;
   queueRender();
 }
 
@@ -763,6 +770,10 @@ function updateSailingMap({ from, to, summary }) {
   if (from !== tripPorts?.from || to !== tripPorts?.to) {
     terminalPopup?.remove();
     tripPorts = { from, to };
+    if ((from === 'PPH' || to === 'PPH' || from === 'PPR' || to === 'PPR') && state.region === 'salish') {
+      state.region = mapRegion.value = 'coast';
+      refreshBasemap();
+    }
     updatePlannedCrossings();
     const crossing = byId('map-crossing');
     crossing.textContent = from && to ? `${terminals[from]} → ${terminals[to]}` : '';

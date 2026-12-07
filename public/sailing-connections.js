@@ -29,6 +29,7 @@ export const terminals = {
   "PEN": "Penelakut Island",
   "PLH": "Long Harbour",
   "POB": "Otter Bay",
+  "PPH": "Port Hardy",
   "PPR": "Prince Rupert",
   "PSB": "Sturdies Bay",
   "PSK": "Skidegate",
@@ -127,5 +128,7 @@ export const durations = {
   "TSAPSB": 55,
   "TSAPVB": 70,
   "TSASWB": 95,
-  "VESCFT": 20
+  "VESCFT": 20,
+  "PPHPPR": 1320,
+  "PPRPPH": 1320
 };

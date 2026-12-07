@@ -491,7 +491,17 @@ function renderCard(card, date, start, now, timetableNote) {
   }
   if (status.textContent !== statusText) status.textContent = statusText;
   status.hidden = !statusText;
-  renderPills(card, trips, chosen, date, trips.length ? '' : timetableNote || emptyDay);
+  const missingInsidePassage = ['PPHPPR', 'PPRPPH'].includes(direction) && !schedule?.directions[direction];
+  const emptyMessage = missingInsidePassage ? 'Timetable unavailable here. ' : emptyDay;
+  renderPills(card, trips, chosen, date, trips.length ? '' : timetableNote || emptyMessage);
+  if (missingInsidePassage && !trips.length && !timetableNote) {
+    const link = document.createElement('a');
+    link.href = `https://www.bcferries.com/routes-fares/schedules/seasonal/${direction.slice(0, 3)}-${direction.slice(3)}`;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Check BC Ferries sailings';
+    nodes['trip-pills-message'].append(link);
+  }
   return { summary, trips };
 }
 
@@ -538,7 +548,8 @@ function render() {
       : trip.estimatedDeparture === null ? '—' : [timeWithDay(trip.estimatedDeparture, date), 'Expected'],
     trip.cancelled ? '—' : [timeWithDay(trip.effectiveArrival, date), arrivalLabel(trip)],
     trip.status,
-  ]), emptyDay);
+  ]), ['PPHPPR', 'PPRPPH'].includes(direction) && !schedule?.directions[direction]
+    ? 'Timetable unavailable here. Check BC Ferries for sailings.' : emptyDay);
 }
 
 async function json(url, timeout = 6000) {
