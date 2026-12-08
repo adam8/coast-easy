@@ -50,6 +50,7 @@ const vesselPhotoCredit = byId('vessel-photo-credit');
 const vesselPhotoSource = byId('vessel-photo-source');
 const vesselPhotoLicense = byId('vessel-photo-license');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const mapMoveDuration = () => reducedMotion.matches ? 0 : 500;
 const compactLayout = matchMedia('(max-width: 710px), (max-width: 950px) and (max-height: 500px)');
 const sidePlanner = matchMedia('(min-width: 640px) and (max-width: 950px) and (max-height: 500px)');
 const minute = 60_000;
@@ -123,6 +124,7 @@ let plannedCrossing;
 let plannedTerminals = [];
 let cameraFocus = 'region';
 let layoutFrame = 0;
+let animatePlanFit = false;
 let drawerExit;
 let drawerEntry;
 let drawerDrag;
@@ -667,7 +669,7 @@ function centerVessel(id, zoomIn) {
     center: [pos.lon, pos.lat],
     zoom: zoomIn ? Math.max(8.2, map.getZoom()) : map.getZoom(),
     offset: compactLayout.matches ? vesselMapOffset() : [0, zoomIn ? -45 : 0],
-    duration: reducedMotion.matches ? 0 : 300,
+    duration: mapMoveDuration(),
   });
 }
 
@@ -692,7 +694,8 @@ function fitRegion(animated = false) {
   cameraFocus = 'region';
   map.fitBounds(regions[state.region], {
     padding: compactLayout.matches ? compactMapPadding() : { top: 50, left: 25, right: 25, bottom: 75 },
-    duration: animated && !reducedMotion.matches ? 650 : 0,
+    duration: animated ? mapMoveDuration() : 0,
+    linear: true,
     maxZoom: 9.4,
   });
 }
@@ -719,7 +722,7 @@ function planPoints() {
   return [...plannedTerminals.map(terminalPoint), ...(plannedCrossing?.coordinates.flat() ?? [])].filter(Boolean);
 }
 
-function fitPlan() {
+function fitPlan(animated = false) {
   if (!map) return false;
   const points = planPoints();
   if (!points.length) return false;
@@ -728,7 +731,8 @@ function fitPlan() {
   for (const point of points) bounds.extend(point);
   map.fitBounds(bounds, {
     padding: compactLayout.matches ? compactMapPadding() : { top: 82, right: 56, bottom: 69, left: 38 },
-    duration: 0,
+    duration: animated ? mapMoveDuration() : 0,
+    linear: true,
     maxZoom: 10,
   });
   return true;
@@ -737,27 +741,31 @@ function fitPlan() {
 function focusPlan() {
   if (compactLayout.matches) {
     cameraFocus = 'plan';
+    animatePlanFit = true;
     updateMapLayout();
   } else {
-    fitPlan();
+    fitPlan(true);
   }
 }
 
-function fitMap() {
-  if (!fitPlan()) fitRegion();
+function fitMap(animated = false) {
+  if (!fitPlan(animated)) fitRegion(animated);
 }
 
 function updateMapLayout() {
   if (!compactLayout.matches || layoutFrame) return;
   layoutFrame = requestAnimationFrame(() => {
     layoutFrame = 0;
+    const animated = animatePlanFit;
+    animatePlanFit = false;
     if (!compactLayout.matches) return;
     const overlay = sidePlanner.matches ? masthead : planner;
     const depth = overlay.getBoundingClientRect().bottom - mapContainer.getBoundingClientRect().top;
     mapContainer.parentElement.style.setProperty('--planner-depth', Math.max(0, depth) + 'px');
     if (!map || !cameraFocus) return;
     map.resize();
-    if (cameraFocus === 'plan') fitPlan();
+    if (!animated && map.isEasing()) return;
+    if (cameraFocus === 'plan') fitPlan(animated);
     else if (cameraFocus === 'region') fitRegion();
   });
 }
@@ -1409,7 +1417,7 @@ mapRegion.addEventListener('change', (event) => {
 });
 mapBasemap.addEventListener('change', () => {
   selectBasemap(mapBasemap.value === 'salish');
-  fitMap();
+  fitMap(true);
 });
 mapDownload.addEventListener('click', async () => {
   if (savingSalish || salishSaved || state.offline) return;
@@ -1427,12 +1435,12 @@ mapDownload.addEventListener('click', async () => {
     refreshBasemap();
   }
 });
-byId('reset-view').addEventListener('click', fitMap);
+byId('reset-view').addEventListener('click', () => fitMap(true));
 for (const [id, zoom] of [['zoom-in', 1], ['zoom-out', -1]]) {
   byId(id).addEventListener('click', () => {
     if (!map) return;
     cameraFocus = null;
-    map.zoomTo(map.getZoom() + zoom, { duration: reducedMotion.matches ? 0 : 220 });
+    map.zoomTo(map.getZoom() + zoom, { duration: mapMoveDuration() });
     closeDrawer();
   });
 }
