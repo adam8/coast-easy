@@ -39,6 +39,10 @@
 
   <main class="coast-content">
     <section id="sailings" aria-label="Sailing planner">
+      <button type="button" class="planner-toggle" id="planner-toggle" aria-controls="route-cards" aria-expanded="true" aria-label="Minimize sailing planner">
+        <span class="planner-grip" aria-hidden="true"></span>
+        <span id="planner-route-summary" hidden>Choose a route</span>
+      </button>
       <div class="route-cards" id="route-cards" role="region" aria-label="Browse crossings" tabindex="-1">
         <div class="sailings-layout">
           <section class="trip-settings" aria-label="Trip settings">

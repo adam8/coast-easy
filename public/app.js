@@ -28,6 +28,9 @@ const drawerEntries = Array.from(drawerMenu.querySelectorAll('button[aria-contro
 const feedBadge = byId('feed-badge');
 const masthead = document.querySelector('.masthead');
 const planner = byId('sailings');
+const plannerToggle = byId('planner-toggle');
+const plannerRouteSummary = byId('planner-route-summary');
+const plannerCards = byId('route-cards');
 const mapContainer = byId('map');
 const mapBottomControls = document.querySelector('.map-bottom-controls');
 const mapToolbar = byId('map-toolbar');
@@ -783,6 +786,7 @@ function updateSailingMap({ from, to, summary }) {
     updatePlannedCrossings();
     const crossing = byId('map-crossing');
     crossing.textContent = from && to ? `${terminals[from]} → ${terminals[to]}` : '';
+    plannerRouteSummary.textContent = crossing.textContent || terminals[from || to] || 'Choose a route';
     crossing.hidden = !from || !to;
     updateCrossingLayers();
     if (from || to) focusPlan();
@@ -1384,6 +1388,56 @@ appDrawer.addEventListener('close', () => {
 });
 compactLayout.addEventListener('change', syncDrawerLayout);
 syncDrawerLayout();
+
+function setPlannerMinimized(minimized) {
+  if (minimized && plannerCards.contains(document.activeElement)) plannerToggle.focus({ preventScroll: true });
+  planner.classList.toggle('is-minimized', minimized);
+  plannerCards.inert = minimized;
+  plannerRouteSummary.hidden = !minimized;
+  plannerToggle.setAttribute('aria-expanded', String(!minimized));
+  plannerToggle.setAttribute('aria-label', minimized ? 'Expand sailing planner' : 'Minimize sailing planner');
+  if (minimized) {
+    plannerToggle.setAttribute('aria-describedby', plannerRouteSummary.id);
+    planner.scrollTop = 0;
+  } else {
+    plannerToggle.removeAttribute('aria-describedby');
+  }
+}
+
+plannerToggle.addEventListener('click', () => setPlannerMinimized(!plannerCards.inert));
+compactLayout.addEventListener('change', () => {
+  if (!compactLayout.matches) setPlannerMinimized(false);
+});
+
+let plannerTouch;
+planner.addEventListener('touchstart', (event) => {
+  const onToggle = plannerToggle.contains(event.target);
+  plannerTouch = undefined;
+  if (!compactLayout.matches || event.touches.length !== 1 ||
+      (!onToggle && planner.scrollHeight > planner.clientHeight + 1)) return;
+  const { clientX, clientY } = event.touches[0];
+  plannerTouch = { clientX, clientY, axis: null };
+}, { passive: true });
+planner.addEventListener('touchmove', (event) => {
+  if (!plannerTouch) return;
+  const { clientX, clientY } = event.touches[0];
+  const x = Math.abs(clientX - plannerTouch.clientX);
+  const y = Math.abs(clientY - plannerTouch.clientY);
+  if (!plannerTouch.axis && Math.max(x, y) >= 8) plannerTouch.axis = y > x ? 'vertical' : 'horizontal';
+  if (plannerTouch.axis === 'vertical' && event.cancelable) event.preventDefault();
+}, { passive: false });
+planner.addEventListener('touchend', (event) => {
+  const touch = plannerTouch;
+  plannerTouch = undefined;
+  if (touch?.axis !== 'vertical') return;
+  const { clientX, clientY } = event.changedTouches[0];
+  const y = clientY - touch.clientY;
+  if (Math.abs(y) < 35 || Math.abs(y) <= Math.abs(clientX - touch.clientX)) return;
+  if (event.cancelable) event.preventDefault();
+  setPlannerMinimized(y < 0);
+});
+planner.addEventListener('touchcancel', () => { plannerTouch = undefined; });
+
 const mapLayoutObserver = new ResizeObserver(updateMapLayout);
 mapLayoutObserver.observe(planner);
 mapLayoutObserver.observe(mapContainer);

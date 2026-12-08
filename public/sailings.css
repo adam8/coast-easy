@@ -1,5 +1,6 @@
 .coast-content { max-width: 1240px; margin-inline: auto; padding: clamp(21px, 4vw, 42px) clamp(14px, 4vw, 44px) 32px; }
 #sailings { margin-bottom: 24px; }
+.planner-toggle { display: none; }
 .route-cards { display: flex; align-items: start; padding-inline: var(--route-inset, 0px); }
 .route-cards.is-browsable {
   gap: 6px;
@@ -200,6 +201,33 @@
     scrollbar-width: none;
   }
   .sailings-layout { border: 1px solid var(--control-border); border-radius: 12px; }
+  .planner-toggle {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    width: calc(100% - 2 * var(--route-inset));
+    min-height: 24px;
+    margin-inline: auto;
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--accent-ink);
+    touch-action: none;
+  }
+  .planner-grip { width: 30px; height: 4px; border-radius: 999px; background: var(--muted); }
+  .planner-toggle[aria-expanded="false"] {
+    min-height: 44px;
+    padding-block: 7px;
+    border-color: var(--control-border);
+    background: rgb(255 255 255 / 65%);
+    font-size: .875rem;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  #sailings.is-minimized { overflow: hidden; }
+  #sailings.is-minimized .route-cards { position: absolute; inset: 0 0 auto; visibility: hidden; }
   .trip-settings { border: 0; padding-block: 3px 5px; background: transparent; }
   .trip-ports { padding: 2px 5px 3px; }
   .trip-date-row { padding-block: 1px; }
