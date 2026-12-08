@@ -152,7 +152,10 @@
             <section class="vessel-details" id="vessel-details" aria-label="Vessel details" hidden>
               <div class="vessel-card-toolbar">
                 <button type="button" class="dismiss vessel-previous" id="vessel-previous" aria-label="Previous vessel" data-icon="right"></button>
-                <span id="vessel-card-position" role="status"></span>
+                <div class="vessel-pagination">
+                  <span class="vessel-pagination-label" aria-hidden="true">Vessels</span>
+                  <span id="vessel-card-position" role="status"></span>
+                </div>
                 <button type="button" class="dismiss" id="vessel-next" aria-label="Next vessel" data-icon="right"></button>
                 <div class="sheet-grip" aria-hidden="true"></div>
                 <button class="dismiss" type="button" id="dismiss-vessel" aria-label="Close vessel details" data-icon="close"></button>

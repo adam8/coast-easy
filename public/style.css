@@ -230,7 +230,9 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 .vessel-card-toolbar .dismiss { width: 32px; height: 32px; padding: 0; }
 .vessel-card-toolbar .dismiss:disabled { opacity: .35; cursor: default; background: transparent; }
 .vessel-previous svg { transform: rotate(180deg); }
-#vessel-card-position { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.vessel-pagination { display: grid; justify-items: center; gap: 2px; color: var(--muted); line-height: 1.1; }
+.vessel-pagination-label { font-size: .625rem; font-weight: 700; }
+#vessel-card-position { font-size: .75rem; font-variant-numeric: tabular-nums; }
 #dismiss-vessel { margin-inline-start: auto; }
 .vessel-cards { display: flex; align-items: start; gap: 6px; padding-inline: var(--vessel-peek); overflow-x: auto; overscroll-behavior-x: contain; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: x mandatory; }
 .vessel-card { flex: 0 0 100%; min-width: 0; padding: 9px 14px 8px; scroll-snap-align: center; scroll-snap-stop: always; }
