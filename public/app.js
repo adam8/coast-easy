@@ -28,6 +28,7 @@ const drawerEntries = Array.from(drawerMenu.querySelectorAll('button[aria-contro
 const feedBadge = byId('feed-badge');
 const masthead = document.querySelector('.masthead');
 const planner = byId('sailings');
+const plannerSheet = byId('planner-sheet');
 const plannerToggle = byId('planner-toggle');
 const plannerRouteSummary = byId('planner-route-summary');
 const plannerCards = byId('route-cards');
@@ -756,12 +757,12 @@ function fitMap(animated = false) {
 }
 
 function updateMapLayout() {
-  if (!compactLayout.matches || layoutFrame) return;
+  if (!compactLayout.matches || layoutFrame || plannerSheet.classList.contains('is-moving')) return;
   layoutFrame = requestAnimationFrame(() => {
     layoutFrame = 0;
+    if (!compactLayout.matches || plannerSheet.classList.contains('is-moving')) return;
     const animated = animatePlanFit;
     animatePlanFit = false;
-    if (!compactLayout.matches) return;
     const overlay = sidePlanner.matches ? masthead : planner;
     const depth = overlay.getBoundingClientRect().bottom - mapContainer.getBoundingClientRect().top;
     mapContainer.parentElement.style.setProperty('--planner-depth', Math.max(0, depth) + 'px');
@@ -1389,54 +1390,124 @@ appDrawer.addEventListener('close', () => {
 compactLayout.addEventListener('change', syncDrawerLayout);
 syncDrawerLayout();
 
+let plannerMotion;
+let plannerTouch;
+
 function setPlannerMinimized(minimized) {
-  if (minimized && plannerCards.contains(document.activeElement)) plannerToggle.focus({ preventScroll: true });
+  const focused = document.activeElement;
+  const moveFocus = minimized ? plannerCards.contains(focused) : focused === plannerToggle;
+  cancelAnimationFrame(plannerMotion?.frame);
+  plannerMotion = undefined;
+  plannerSheet.classList.remove('is-moving');
+  plannerSheet.style.removeProperty('height');
+  plannerSheet.style.removeProperty('--planner-slide');
+  plannerSheet.style.removeProperty('--planner-progress');
   planner.classList.toggle('is-minimized', minimized);
   plannerCards.inert = minimized;
-  plannerRouteSummary.hidden = !minimized;
-  plannerToggle.setAttribute('aria-expanded', String(!minimized));
-  plannerToggle.setAttribute('aria-label', minimized ? 'Expand sailing planner' : 'Minimize sailing planner');
-  if (minimized) {
-    plannerToggle.setAttribute('aria-describedby', plannerRouteSummary.id);
-    planner.scrollTop = 0;
-  } else {
-    plannerToggle.removeAttribute('aria-describedby');
+  plannerToggle.inert = !minimized;
+  if (minimized) planner.scrollTop = 0;
+  if (moveFocus && compactLayout.matches) {
+    const target = minimized ? plannerToggle : plannerCards.querySelector('.sailings-layout:not(.is-adjacent) .planner-card-handle');
+    target?.focus({ preventScroll: true });
   }
+  updateMapLayout();
 }
 
-plannerToggle.addEventListener('click', () => setPlannerMinimized(!plannerCards.inert));
+function startPlannerMotion() {
+  if (plannerMotion) return plannerMotion;
+  const expandedHeight = plannerCards.offsetHeight;
+  plannerMotion = {
+    expandedHeight,
+    travel: Math.max(1, expandedHeight - plannerToggle.offsetHeight),
+    progress: Number(plannerCards.inert),
+  };
+  return plannerMotion;
+}
+
+function movePlanner(motion, progress) {
+  motion.progress = Math.max(0, Math.min(1, progress));
+  const slide = motion.travel * motion.progress;
+  plannerSheet.style.height = (motion.expandedHeight - slide) + 'px';
+  plannerSheet.style.setProperty('--planner-slide', -slide + 'px');
+  plannerSheet.style.setProperty('--planner-progress', motion.progress);
+  plannerSheet.classList.add('is-moving');
+}
+
+function settlePlanner(minimized) {
+  if (reducedMotion.matches) {
+    setPlannerMinimized(minimized);
+    return;
+  }
+  const motion = startPlannerMotion();
+  const from = motion.progress;
+  const to = Number(minimized);
+  if (from === to) {
+    setPlannerMinimized(minimized);
+    return;
+  }
+  const start = performance.now();
+  const duration = 120 + 110 * Math.abs(to - from);
+  function animate(now) {
+    const fraction = Math.max(0, Math.min(1, (now - start) / duration));
+    if (fraction === 1) {
+      setPlannerMinimized(minimized);
+      return;
+    }
+    const eased = 1 - (1 - fraction) ** 3;
+    movePlanner(motion, from + (to - from) * eased);
+    motion.frame = requestAnimationFrame(animate);
+  }
+  motion.frame = requestAnimationFrame(animate);
+}
+
+plannerSheet.addEventListener('click', (event) => {
+  if (!plannerMotion?.frame && event.target.closest('.planner-card-handle, .planner-toggle')) {
+    settlePlanner(!plannerCards.inert);
+  }
+});
 compactLayout.addEventListener('change', () => {
-  if (!compactLayout.matches) setPlannerMinimized(false);
+  if (!compactLayout.matches) {
+    plannerTouch = undefined;
+    setPlannerMinimized(false);
+  }
 });
 
-let plannerTouch;
-planner.addEventListener('touchstart', (event) => {
-  const onToggle = plannerToggle.contains(event.target);
+plannerSheet.addEventListener('touchstart', (event) => {
+  const onHandle = event.target.closest('.planner-card-handle, .planner-toggle');
   plannerTouch = undefined;
-  if (!compactLayout.matches || event.touches.length !== 1 ||
-      (!onToggle && planner.scrollHeight > planner.clientHeight + 1)) return;
+  if (plannerMotion && !plannerMotion.frame) settlePlanner(plannerCards.inert);
+  if (!compactLayout.matches || plannerMotion?.frame || event.touches.length !== 1 ||
+      (!onHandle && planner.scrollHeight > planner.clientHeight + 1)) return;
   const { clientX, clientY } = event.touches[0];
   plannerTouch = { clientX, clientY, axis: null };
 }, { passive: true });
-planner.addEventListener('touchmove', (event) => {
-  if (!plannerTouch) return;
+plannerSheet.addEventListener('touchmove', (event) => {
+  if (!plannerTouch || event.touches.length !== 1) return;
   const { clientX, clientY } = event.touches[0];
   const x = Math.abs(clientX - plannerTouch.clientX);
-  const y = Math.abs(clientY - plannerTouch.clientY);
-  if (!plannerTouch.axis && Math.max(x, y) >= 8) plannerTouch.axis = y > x ? 'vertical' : 'horizontal';
-  if (plannerTouch.axis === 'vertical' && event.cancelable) event.preventDefault();
+  const y = clientY - plannerTouch.clientY;
+  if (!plannerTouch.axis && Math.max(x, Math.abs(y)) >= 8) plannerTouch.axis = Math.abs(y) > x ? 'vertical' : 'horizontal';
+  if (plannerTouch.axis !== 'vertical') return;
+  if (event.cancelable) event.preventDefault();
+  if (!reducedMotion.matches) {
+    const motion = startPlannerMotion();
+    movePlanner(motion, Number(plannerCards.inert) - y / motion.travel);
+  }
 }, { passive: false });
-planner.addEventListener('touchend', (event) => {
+plannerSheet.addEventListener('touchend', (event) => {
   const touch = plannerTouch;
   plannerTouch = undefined;
-  if (touch?.axis !== 'vertical') return;
+  if (touch?.axis !== 'vertical' || plannerMotion?.frame) return;
   const { clientX, clientY } = event.changedTouches[0];
   const y = clientY - touch.clientY;
-  if (Math.abs(y) < 35 || Math.abs(y) <= Math.abs(clientX - touch.clientX)) return;
   if (event.cancelable) event.preventDefault();
-  setPlannerMinimized(y < 0);
+  const moved = Math.abs(y) >= 35 && Math.abs(y) > Math.abs(clientX - touch.clientX);
+  settlePlanner(moved ? y < 0 : plannerCards.inert);
 });
-planner.addEventListener('touchcancel', () => { plannerTouch = undefined; });
+plannerSheet.addEventListener('touchcancel', () => {
+  plannerTouch = undefined;
+  if (plannerMotion && !plannerMotion.frame) settlePlanner(plannerCards.inert);
+});
 
 const mapLayoutObserver = new ResizeObserver(updateMapLayout);
 mapLayoutObserver.observe(planner);

@@ -39,59 +39,64 @@
 
   <main class="coast-content">
     <section id="sailings" aria-label="Sailing planner">
-      <div class="route-cards" id="route-cards" role="region" aria-label="Browse crossings" tabindex="-1">
-        <div class="sailings-layout">
-          <section class="trip-settings" aria-label="Trip settings">
-            <div class="trip-criteria">
-              <div class="trip-ports">
-                <div class="trip-port-field">
-                  <label class="trip-port-label" for="trip-from">From</label>
-                  <span class="trip-port-value" aria-hidden="true" hidden></span>
-                  <select id="trip-from"><option value="" selected disabled>Choose ferry</option></select>
+      <div class="planner-sheet" id="planner-sheet">
+        <div class="route-cards" id="route-cards" role="region" aria-label="Browse crossings" tabindex="-1">
+          <div class="sailings-layout">
+            <section class="trip-settings" aria-label="Trip settings">
+              <div class="trip-criteria">
+                <div class="trip-ports">
+                  <div class="trip-port-field">
+                    <label class="trip-port-label" for="trip-from">From</label>
+                    <span class="trip-port-value" aria-hidden="true" hidden></span>
+                    <select id="trip-from"><option value="" selected disabled>Choose ferry</option></select>
+                  </div>
+                  <button type="button" class="trip-swap" id="trip-swap" aria-label="Swap departure and arrival ports" title="Swap departure and arrival ports" disabled>
+                    <span data-icon="swap"></span>
+                    <span data-icon="arrow-right" hidden></span>
+                  </button>
+                  <div class="trip-port-field">
+                    <label class="trip-port-label" for="trip-to">To</label>
+                    <span class="trip-port-value" aria-hidden="true" hidden></span>
+                    <select id="trip-to"><option value="" selected disabled>Choose ferry</option></select>
+                  </div>
                 </div>
-                <button type="button" class="trip-swap" id="trip-swap" aria-label="Swap departure and arrival ports" title="Swap departure and arrival ports" disabled>
-                  <span data-icon="swap"></span>
-                  <span data-icon="arrow-right" hidden></span>
-                </button>
-                <div class="trip-port-field">
-                  <label class="trip-port-label" for="trip-to">To</label>
-                  <span class="trip-port-value" aria-hidden="true" hidden></span>
-                  <select id="trip-to"><option value="" selected disabled>Choose ferry</option></select>
+                <div class="trip-date-row">
+                  <div class="trip-date-strip" role="group" aria-label="Sailing dates" aria-keyshortcuts="ArrowLeft ArrowRight" tabindex="0">
+                    <button class="trip-date-neighbor" type="button" data-step="-1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button>
+                    <label class="trip-date-field" for="trip-date">
+                      <span class="trip-date-short" aria-hidden="true"><span></span><span></span></span>
+                      <span class="trip-date-full">
+                        <span class="trip-date-weekday" id="trip-date-weekday"></span>
+                        <span id="trip-mini-calendar" class="trip-mini-calendar" aria-hidden="true" hidden></span>
+                      </span>
+                      <input class="trip-date-input" id="trip-date" type="date" aria-label="Sailing date" aria-describedby="trip-date-weekday" required>
+                    </label>
+                    <button class="trip-date-neighbor" type="button" data-step="1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button>
+                  </div>
                 </div>
               </div>
-              <div class="trip-date-row">
-                <div class="trip-date-strip" role="group" aria-label="Sailing dates" aria-keyshortcuts="ArrowLeft ArrowRight" tabindex="0">
-                  <button class="trip-date-neighbor" type="button" data-step="-1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button>
-                  <label class="trip-date-field" for="trip-date">
-                    <span class="trip-date-short" aria-hidden="true"><span></span><span></span></span>
-                    <span class="trip-date-full">
-                      <span class="trip-date-weekday" id="trip-date-weekday"></span>
-                      <span id="trip-mini-calendar" class="trip-mini-calendar" aria-hidden="true" hidden></span>
-                    </span>
-                    <input class="trip-date-input" id="trip-date" type="date" aria-label="Sailing date" aria-describedby="trip-date-weekday" required>
-                  </label>
-                  <button class="trip-date-neighbor" type="button" data-step="1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button>
-                </div>
+              <div class="trip-sailing-step" id="trip-sailing-step" hidden>
+                <div class="trip-pills" id="trip-pills" role="region" aria-label="Scheduled sailings" hidden></div>
+                <p class="trip-pills-message" id="trip-pills-message" role="status"></p>
               </div>
-            </div>
-            <div class="trip-sailing-step" id="trip-sailing-step" hidden>
-              <div class="trip-pills" id="trip-pills" role="region" aria-label="Scheduled sailings" hidden></div>
-              <p class="trip-pills-message" id="trip-pills-message" role="status"></p>
-            </div>
-          </section>
+            </section>
 
-          <p class="map-sailing trip-summary" id="trip-summary" hidden></p>
-          <div class="trip-service" id="trip-service" hidden>
-            <p id="trip-freshness" class="trip-freshness" role="status"></p>
-            <p class="trip-booking" id="trip-booking" hidden>Vehicle booking required</p>
-            <button type="button" class="info-button" id="trip-info" data-info-target="sailing-info" data-icon="info" aria-label="Sailing information" aria-haspopup="dialog" title="Sailing information" hidden></button>
+            <p class="map-sailing trip-summary" id="trip-summary" hidden></p>
+            <div class="trip-service" id="trip-service" hidden>
+              <p id="trip-freshness" class="trip-freshness" role="status"></p>
+              <p class="trip-booking" id="trip-booking" hidden>Vehicle booking required</p>
+              <button type="button" class="info-button" id="trip-info" data-info-target="sailing-info" data-icon="info" aria-label="Sailing information" aria-haspopup="dialog" title="Sailing information" hidden></button>
+            </div>
+            <button type="button" class="planner-card-handle" aria-controls="route-cards" aria-expanded="true" aria-label="Minimize sailing planner">
+              <span class="planner-grip" aria-hidden="true"></span>
+            </button>
           </div>
         </div>
+        <button type="button" class="planner-toggle" id="planner-toggle" aria-controls="route-cards" aria-expanded="false" aria-label="Expand sailing planner" aria-describedby="planner-route-summary" inert>
+          <span id="planner-route-summary">Choose a route</span>
+          <span class="planner-grip" aria-hidden="true"></span>
+        </button>
       </div>
-      <button type="button" class="planner-toggle" id="planner-toggle" aria-controls="route-cards" aria-expanded="true" aria-label="Minimize sailing planner">
-        <span id="planner-route-summary" hidden>Choose a route</span>
-        <span class="planner-grip" aria-hidden="true"></span>
-      </button>
     </section>
 
     <section class="map-section" id="map-view" aria-labelledby="map-heading">
