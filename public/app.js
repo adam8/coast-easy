@@ -969,13 +969,28 @@ function setUpMapCredits(attribution) {
   summary.title = 'Map credits';
   summary.setAttribute('aria-label', 'Map credits');
   let collapseTimer;
+  let fade;
   const expanded = () => attribution.classList.contains('maplibregl-compact-show');
-  summary.addEventListener('click', () => clearTimeout(collapseTimer));
+  summary.addEventListener('click', () => {
+    clearTimeout(collapseTimer);
+    fade?.cancel();
+    fade = null;
+  });
   const showCredits = () => {
     if (!credits.textContent.trim()) return;
     if (!expanded()) summary.click();
     clearTimeout(collapseTimer);
-    collapseTimer = setTimeout(() => { if (expanded()) summary.click(); }, 5_000);
+    fade?.cancel();
+    fade = null;
+    collapseTimer = setTimeout(() => {
+      if (!expanded()) return;
+      if (reducedMotion.matches) {
+        summary.click();
+        return;
+      }
+      fade = credits.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' });
+      fade.onfinish = () => { if (expanded()) summary.click(); };
+    }, 5_000);
   };
   new MutationObserver(showCredits).observe(credits, { childList: true });
   showCredits();
