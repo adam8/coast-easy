@@ -487,6 +487,10 @@ function activateTerminal(terminal) {
     const previousPorts = tripPorts;
     chooseMapPort(port);
     if (tripPorts === previousPorts) focusPlan();
+    else if (compactLayout.matches && (plannerCards.inert || plannerMotion)) {
+      plannerTouch = undefined;
+      settlePlanner(false);
+    }
     return;
   }
   openTerminalPopup(new maplibregl.Popup({ offset: 6, closeButton: false })
@@ -1445,6 +1449,8 @@ function settlePlanner(minimized) {
     setPlannerMinimized(minimized);
     return;
   }
+  cancelAnimationFrame(motion.frame);
+  movePlanner(motion, from);
   const start = performance.now();
   const duration = 120 + 110 * Math.abs(to - from);
   function animate(now) {
