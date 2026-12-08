@@ -317,12 +317,15 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
   }
   .position-history { z-index: 1; flex-shrink: 0; }
   .map-bottom-controls:has(.vessel-details:not([hidden])) .position-history { flex-shrink: 1; }
-  .sheet-grip, .vessel-card .card-top, .history-controls { touch-action: pan-x; }
+  .sheet-grip, .vessel-card .card-top, .history-controls,
+  .vessel-details:not(.is-scrollable), .vessel-details:not(.is-scrollable) .vessel-cards,
+  .vessel-card-toolbar { touch-action: pan-x; }
   .sheet-grip { display: grid; height: 24px; place-items: center; user-select: none; cursor: grab; }
   .vessel-card-toolbar { position: relative; }
   .vessel-card-toolbar .sheet-grip { position: absolute; inset: 0 0 auto; width: 44px; height: 18px; margin-inline: auto; }
   .sheet-grip::before { content: ''; width: 34px; height: 4px; border-radius: 3px; background: var(--control-border); }
   .vessel-card-toolbar .dismiss { width: 44px; height: 44px; }
+  .vessel-card-toolbar .dismiss:disabled { pointer-events: none; }
   .history-controls .map-button { min-height: 44px; }
   #history-time { height: 32px; touch-action: pan-y; }
   @media (prefers-reduced-motion: no-preference) {

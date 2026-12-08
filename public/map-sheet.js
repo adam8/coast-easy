@@ -1,4 +1,4 @@
-export function setupMapSheet(panel, compactLayout, onDismiss) {
+export function setupMapSheet(panel, compactLayout, onDismiss, { fullSurface = false } = {}) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let drag;
   let animation;
@@ -40,13 +40,11 @@ export function setupMapSheet(panel, compactLayout, onDismiss) {
   }
 
   panel.addEventListener('pointerdown', (event) => {
-    if (!compactLayout.matches || animation || !event.isPrimary || event.button !== 0 ||
-        !event.target.closest('.sheet-grip, .card-top, .history-controls') ||
-        event.target.closest('button, a, input')) return;
-    panel.getAnimations().forEach((current) => current.cancel());
+    if (!compactLayout.matches || animation || !event.isPrimary || event.button !== 0) return;
+    if (!fullSurface && (!event.target.closest('.sheet-grip, .card-top, .history-controls') ||
+        event.target.closest('button, a, input'))) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, active: false,
       samples: [{ y: event.clientY, time: event.timeStamp }] };
-    panel.setPointerCapture(event.pointerId);
   });
   panel.addEventListener('pointermove', (event) => {
     if (drag?.id !== event.pointerId) return;
@@ -56,6 +54,8 @@ export function setupMapSheet(panel, compactLayout, onDismiss) {
       if (Math.max(Math.abs(dy), dx) < 8) return;
       if (dy <= dx) { reset(); return; }
       drag.active = true;
+      panel.getAnimations().forEach((current) => current.cancel());
+      panel.setPointerCapture(event.pointerId);
     }
     panel.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
     drag.samples = drag.samples.filter(({ time }) => event.timeStamp - time <= 100);
@@ -71,9 +71,10 @@ export function setupMapSheet(panel, compactLayout, onDismiss) {
     if (dismissSwipe) close();
     else settle();
   });
-  for (const type of ['pointercancel', 'lostpointercapture']) {
-    panel.addEventListener(type, (event) => { if (drag?.id === event.pointerId) settle(); });
-  }
+  panel.addEventListener('pointercancel', (event) => { if (drag?.id === event.pointerId) settle(); });
+  panel.addEventListener('lostpointercapture', (event) => {
+    if (event.target === panel && drag?.id === event.pointerId) settle();
+  });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();

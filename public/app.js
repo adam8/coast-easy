@@ -1512,6 +1512,11 @@ plannerSheet.addEventListener('touchcancel', () => {
 const mapLayoutObserver = new ResizeObserver(updateMapLayout);
 mapLayoutObserver.observe(planner);
 mapLayoutObserver.observe(mapContainer);
+const sheetLayoutObserver = new ResizeObserver(() => {
+  vesselDetails.classList.toggle('is-scrollable', vesselDetails.scrollHeight > vesselDetails.clientHeight + 1);
+});
+sheetLayoutObserver.observe(vesselDetails);
+sheetLayoutObserver.observe(vesselRail);
 new ResizeObserver(([entry]) => {
   mapContainer.parentElement.style.setProperty('--map-sheet-height', entry.contentRect.height + 'px');
 }).observe(mapBottomControls);
@@ -1574,7 +1579,7 @@ byId('routes-toggle').addEventListener('click', (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(state.routesVisible));
   setRoutesVisibility();
 });
-const vesselSheet = setupMapSheet(vesselDetails, compactLayout, () => selectVessel(null));
+const vesselSheet = setupMapSheet(vesselDetails, compactLayout, () => selectVessel(null), { fullSurface: true });
 byId('dismiss-vessel').addEventListener('click', vesselSheet.close);
 function scrollToAdjacentVessel(step) {
   const index = state.fleet.findIndex(({ id }) => id === state.selected);
