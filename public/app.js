@@ -35,8 +35,6 @@ const mapViewActions = byId('map-view-actions');
 const mapSectionHeader = byId('map-view').querySelector('.map-section-header');
 const sailingSummary = byId('map-sailing');
 const mapMessage = byId('map-message');
-const mapOptions = byId('map-options');
-const mapOptionsToggle = byId('map-options-toggle');
 const mapRegion = byId('map-region');
 const mapBasemap = byId('map-basemap');
 const mapDownload = byId('map-download');
@@ -1246,7 +1244,8 @@ function showDrawerView(entry) {
   drawerPanel.hidden = !entry;
   drawerBack.hidden = !entry;
   drawerTitle.textContent = entry?.button.textContent.trim() ?? 'Menu';
-  for (const { content, caption, summary } of drawerEntries) {
+  for (const { content, caption, summary, button } of drawerEntries) {
+    if (button.hidden) continue;
     const active = content === entry?.content;
     content.hidden = !active;
     if (caption) (active ? drawerTitle.parentElement : summary).append(caption);
@@ -1256,21 +1255,20 @@ function showDrawerView(entry) {
 }
 
 function syncDrawerLayout() {
-  const regionControl = byId('map-region-control');
+  const compactEntries = drawerEntries.filter(({ home }) => home !== drawerPanel);
+  for (const { button } of compactEntries) button.hidden = !compactLayout.matches;
   if (compactLayout.matches) {
-    drawerPanel.append(...drawerEntries.map(({ content }) => content));
+    drawerPanel.append(...compactEntries.map(({ content }) => content));
     showDrawerView();
-    byId('compact-map-controls').append(regionControl);
     menuToggle.before(mapViewActions);
     planner.append(mapMessage);
   } else {
-    if (appDrawer.open) appDrawer.close();
     showDrawerView();
-    for (const { content, home, next } of drawerEntries) {
+    for (const { content, home, next, caption, summary } of compactEntries) {
       home.insertBefore(content, next);
       content.hidden = false;
+      if (caption) summary.append(caption);
     }
-    byId('desktop-map-controls').append(regionControl);
     mapToolbar.append(mapViewActions);
     mapSectionHeader.append(sailingSummary);
     mapToolbar.after(mapMessage);
@@ -1283,26 +1281,11 @@ function syncDrawerLayout() {
 }
 
 menuToggle.addEventListener('click', () => {
-  if (!compactLayout.matches || appDrawer.open) return;
+  if (appDrawer.open) return;
   showDrawerView();
   appDrawer.showModal();
   menuToggle.setAttribute('aria-expanded', 'true');
   drawerClose.focus({ preventScroll: true });
-});
-mapOptionsToggle.addEventListener('click', () => {
-  mapOptions.showModal();
-  mapOptionsToggle.setAttribute('aria-expanded', 'true');
-});
-byId('map-options-close').addEventListener('click', () => mapOptions.close());
-mapOptions.addEventListener('click', (event) => {
-  if (event.target === mapOptions) {
-    const box = mapOptions.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) mapOptions.close();
-  }
-});
-mapOptions.addEventListener('close', () => {
-  mapOptionsToggle.setAttribute('aria-expanded', 'false');
-  mapOptionsToggle.focus({ preventScroll: true });
 });
 for (const entry of drawerEntries) entry.button.addEventListener('click', () => {
   showDrawerView(entry);
@@ -1389,7 +1372,7 @@ appDrawer.addEventListener('close', () => {
   drawerDrag = undefined;
   appDrawer.style.removeProperty('transform');
   menuToggle.setAttribute('aria-expanded', 'false');
-  if (compactLayout.matches) menuToggle.focus({ preventScroll: true });
+  menuToggle.focus({ preventScroll: true });
 });
 compactLayout.addEventListener('change', syncDrawerLayout);
 syncDrawerLayout();
@@ -1421,7 +1404,7 @@ byId('replay-toggle').addEventListener('click', () => {
 mapRegion.addEventListener('change', (event) => {
   state.region = event.target.value;
   if (state.region !== 'salish' && prefersSalish) selectBasemap(false);
-  mapOptions.close();
+  closeDrawer();
   fitRegion(true);
 });
 mapBasemap.addEventListener('change', () => {
@@ -1450,7 +1433,7 @@ for (const [id, zoom] of [['zoom-in', 1], ['zoom-out', -1]]) {
     if (!map) return;
     cameraFocus = null;
     map.zoomTo(map.getZoom() + zoom, { duration: reducedMotion.matches ? 0 : 220 });
-    mapOptions.close();
+    closeDrawer();
   });
 }
 byId('routes-toggle').addEventListener('click', (event) => {
