@@ -137,7 +137,7 @@
 .trip-pill-times { font-size: .9375rem; font-variant-numeric: tabular-nums; font-weight: 800; }
 .trip-pill-status { color: #765121; font-size: .8125rem; line-height: 1.2; }
 .trip-pill:disabled .trip-pill-status, .trip-pills-message { color: var(--muted); }
-.trip-pills-message { padding-inline: 12px; font-size: .875rem; text-wrap: balance; }
+.trip-pills-message { padding-inline: 12px; font-size: .875rem; text-align: center; text-wrap: balance; }
 .trip-pills-message:empty { display: none; }
 
 .map-section { scroll-margin-top: 14px; }
