@@ -809,6 +809,34 @@ function updateCrossingLayers() {
   map.setFilter('planned-terminal-labels', isPlanned);
 }
 
+function addIslandLabels() {
+  const islands = geography.islands;
+  if (!islands?.features.length) return;
+  map.addSource('ferry-islands', { type: 'geojson', data: islands });
+  map.addLayer({
+    id: 'ferry-island-labels', source: 'ferry-islands', type: 'symbol', minzoom: 5,
+    filter: ['<=', ['get', 'minZoom'], ['zoom']],
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': map.getStyle().glyphs ? ['Noto Sans Italic'] : ['Arial'],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 9, 12, 13, 15],
+      'text-max-width': 10,
+      'text-padding': 3,
+      'symbol-sort-key': ['get', 'minZoom'],
+    },
+    paint: { 'text-color': '#476174', 'text-halo-color': '#f3f6f9', 'text-halo-width': 1.3 },
+  });
+
+  if (map.getLayer('label_other')) {
+    const names = islands.features.map(({ properties }) => properties.name);
+    const duplicate = ['all',
+      ['in', ['get', 'class'], ['literal', ['island', 'islet']]],
+      ['in', ['coalesce', ['get', 'name_en'], ['get', 'name'], ''], ['literal', names]],
+    ];
+    map.setFilter('label_other', ['all', map.getFilter('label_other'), ['!', duplicate]]);
+  }
+}
+
 function addMarineLayers() {
   map.addSource('routes', { type: 'geojson', data: geography.routes });
   map.addSource('terminals', { type: 'geojson', data: geography.terminals });
@@ -851,6 +879,7 @@ function addMarineLayers() {
       'circle-color': '#f5faff', 'circle-stroke-color': '#527796', 'circle-stroke-width': 1.25, 'circle-stroke-opacity': .75,
     },
   });
+  addIslandLabels();
   const terminalText = {
     'text-field': ['get', 'name'],
     'text-font': map.getStyle().glyphs ? ['Noto Sans Regular'] : ['Arial'],
