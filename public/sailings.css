@@ -210,7 +210,7 @@
   }
   .planner-card-handle {
     width: 56px;
-    min-height: 24px;
+    height: 19px;
     margin-inline: auto;
     padding: 0;
     border: 0;
@@ -250,7 +250,7 @@
     opacity: var(--planner-progress);
     pointer-events: none;
   }
-  .trip-settings { border: 0; padding-block: 3px 5px; background: transparent; }
+  .trip-settings { border: 0; padding-block: 3px 0; background: transparent; }
   .trip-ports { padding: 2px 5px 3px; }
   .trip-date-row { padding-block: 1px; }
   .trip-sailing-step { padding-top: 4px; }
@@ -259,7 +259,7 @@
   .trip-pill:disabled { background: color-mix(in srgb, #f2f5f9 var(--overlay-control-opacity), transparent); }
   .trip-pill-times { display: grid; line-height: 1.15; white-space: nowrap; }
   .trip-pill-status { align-self: stretch; contain: inline-size; overflow-wrap: anywhere; }
-  .trip-service { margin-top: 0; padding: 0 13px 6px; }
+  .trip-service { margin-top: 0; padding-inline: 13px; }
   .map-section { display: flex; flex-direction: column; min-height: 0; }
   .map-section-header { display: block; margin: 0; }
   .map-section-header > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
