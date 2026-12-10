@@ -787,6 +787,10 @@ function updateSailingMap({ from, to, summary }) {
   sailingSummary.hidden = !summary;
   if (from !== tripPorts?.from || to !== tripPorts?.to) {
     terminalPopup?.remove();
+    if (!vesselDetails.hidden) {
+      pendingVesselFocus = undefined;
+      vesselSheet.close();
+    }
     tripPorts = { from, to };
     if ((from === 'PPH' || to === 'PPH' || from === 'PPR' || to === 'PPR') && state.region === 'salish') {
       state.region = mapRegion.value = 'coast';
