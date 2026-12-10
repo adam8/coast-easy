@@ -95,9 +95,11 @@ export function setupInfoDialogDismissal(dialog) {
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   }
 
-  function finishSwipe(distance = 0) {
+  function finishSwipe(distance = 0, velocity = 0) {
     const { axis } = swipe;
-    const dismiss = axis && Math.abs(distance) >= 44;
+    const direction = Math.sign(distance);
+    const speed = Math.max(0, Math.min(3, velocity * direction));
+    const dismiss = axis && (Math.abs(distance) >= 44 || (Math.abs(distance) >= 14 && speed >= .55));
     const from = dialog.style.transform;
     swipe = undefined;
     dialog.style.removeProperty('transform');
@@ -105,23 +107,28 @@ export function setupInfoDialogDismissal(dialog) {
       if (dismiss) dialog.close();
       return;
     }
+    if (!dismiss) {
+      dialog.animate([{ transform: from }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+      return;
+    }
+    const duration = 130 + speed * 45;
+    const coast = Math.max(36, speed * duration / 2);
+    const end = distance + direction * coast;
     const animation = dialog.animate([
       { transform: from, opacity: 1 },
-      dismiss ? { transform: `translate${axis}(${distance * 1.5}px)`, opacity: 0 } : { transform: 'none', opacity: 1 },
-    ], { duration: 160, easing: 'ease-out', fill: dismiss ? 'forwards' : 'none' });
-    if (dismiss) {
-      exit = animation;
-      animation.finished.then(() => {
-        if (exit === animation) dialog.close();
-      }, () => {});
-    }
+      { transform: `translate${axis}(${end}px)`, opacity: 0 },
+    ], { duration, easing: 'cubic-bezier(.25, .5, .5, 1)', fill: 'forwards' });
+    exit = animation;
+    animation.finished.then(() => {
+      if (exit === animation) dialog.close();
+    }, () => {});
   }
 
   dialog.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0 || exit) return;
     pressedOutside = event.target === dialog && outside(event);
     if (!pressedOutside && event.pointerType !== 'mouse') {
-      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, samples: [{ distance: 0, time: event.timeStamp }] };
     }
   });
   dialog.addEventListener('pointermove', (event) => {
@@ -134,14 +141,17 @@ export function setupInfoDialogDismissal(dialog) {
       dialog.getAnimations().forEach((animation) => animation.cancel());
       dialog.setPointerCapture(event.pointerId);
     }
-    if (!reducedMotion.matches) {
-      const distance = swipe.axis === 'X' ? dx : dy;
-      dialog.style.transform = `translate${swipe.axis}(${distance}px)`;
-    }
+    const distance = swipe.axis === 'X' ? dx : dy;
+    swipe.samples = swipe.samples.filter(({ time }) => event.timeStamp - time <= 90);
+    swipe.samples.push({ distance, time: event.timeStamp });
+    if (!reducedMotion.matches) dialog.style.transform = `translate${swipe.axis}(${distance}px)`;
   });
   dialog.addEventListener('pointerup', (event) => {
     if (swipe?.id !== event.pointerId) return;
-    finishSwipe(swipe.axis === 'X' ? event.clientX - swipe.x : event.clientY - swipe.y);
+    const distance = swipe.axis === 'X' ? event.clientX - swipe.x : event.clientY - swipe.y;
+    const sample = swipe.samples.find(({ time }) => event.timeStamp > time && event.timeStamp - time <= 90);
+    const velocity = sample ? (distance - sample.distance) / (event.timeStamp - sample.time) : 0;
+    finishSwipe(distance, velocity);
   });
   dialog.addEventListener('pointercancel', (event) => {
     if (swipe?.id === event.pointerId) finishSwipe();
