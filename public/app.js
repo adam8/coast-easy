@@ -1314,7 +1314,7 @@ function showDrawerView(entry) {
   }
   if (entry && entry.content.parentElement !== drawerPanel) drawerPanel.append(entry.content);
   drawerEntry = entry;
-  appDrawer.classList.toggle('has-detail', Boolean(entry));
+  drawerClose.inert = Boolean(entry);
   appDrawer.setAttribute('aria-labelledby', entry ? 'drawer-title' : 'drawer-menu-title');
   drawerDetail.hidden = !entry;
   drawerTitle.textContent = entry?.button.textContent.trim() ?? '';
@@ -1392,7 +1392,6 @@ appDrawer.addEventListener('touchstart', (event) => {
     returnDrawerDrag();
     return;
   }
-  const layer = drawerEntry ? drawerDetail : appDrawer;
   if (drawerExit || [...appDrawer.getAnimations(), ...drawerDetail.getAnimations()].some((animation) => animation.playState === 'running')) return;
   const { identifier, clientX, clientY } = event.touches[0];
   const target = document.elementFromPoint(clientX, clientY);
@@ -1400,6 +1399,7 @@ appDrawer.addEventListener('touchstart', (event) => {
     target.closest('input, select, textarea, [contenteditable]')) return;
   const table = target.closest('.trip-table-wrap');
   if (table?.scrollLeft > 1) return;
+  const layer = drawerDetail.contains(target) ? drawerDetail : appDrawer;
   drawerDrag = {
     layer, identifier, clientX, clientY, active: false,
     samples: [{ x: clientX, time: event.timeStamp }],

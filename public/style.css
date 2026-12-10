@@ -95,7 +95,7 @@ svg { width: 19px; height: 19px; vertical-align: middle; }
 .drawer-back svg { transform: rotate(180deg); }
 .drawer-menu, .drawer-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
 .drawer-menu { padding: 7px 12px; }
-.drawer-menu > :is(button, a) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 9px 8px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: start; text-decoration: none; font-weight: 750; }
+.drawer-menu > :is(button, a) { display: flex; align-items: center; gap: 21px; width: 100%; min-height: 46px; padding: 9px 8px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: start; text-decoration: none; font-weight: 750; }
 .drawer-menu > :is(button, a):hover { background: var(--accent-soft); }
 .drawer-menu svg { color: var(--accent); }
 .drawer-detail {
@@ -109,10 +109,6 @@ svg { width: 19px; height: 19px; vertical-align: middle; }
   background: var(--paper);
   box-shadow: -3px 0 12px #142c4814;
 }
-.app-drawer.has-detail .drawer-menu-header { visibility: hidden; }
-.app-drawer.has-detail .drawer-menu { width: var(--drawer-icon-rail); padding-inline: 5px; }
-.app-drawer.has-detail .drawer-menu > button { justify-content: center; padding-inline: 0; border: 0; border-radius: 8px; }
-.app-drawer.has-detail .drawer-menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .drawer-menu > button[aria-expanded="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .drawer-menu > button:focus-visible { outline-offset: -3px; }
 .menu-toggle:hover { background: var(--accent-soft); }
