@@ -217,49 +217,55 @@
       </details>
     </div>
   </main>
-  <dialog class="app-drawer" id="app-drawer" aria-labelledby="drawer-title">
-    <header class="drawer-header">
-      <button class="drawer-icon drawer-back" id="drawer-back" type="button" aria-label="Back to menu" data-icon="right" hidden></button>
-      <div class="drawer-heading"><h2 id="drawer-title">Menu</h2></div>
-      <button class="drawer-icon drawer-close" id="drawer-close" type="button" aria-label="Close menu" data-icon="close" autofocus></button>
+  <dialog class="app-drawer" id="app-drawer" aria-labelledby="drawer-menu-title">
+    <header class="drawer-header drawer-menu-header">
+      <div class="drawer-heading"><h2 id="drawer-menu-title">Menu</h2></div>
+      <button class="drawer-icon" id="drawer-close" type="button" aria-label="Close menu" data-icon="close" autofocus></button>
     </header>
     <nav class="drawer-menu" id="drawer-menu" aria-label="Coast Easy menu">
-      <button type="button" aria-controls="map-options"><span data-icon="layers"></span>Map options</button>
-      <button type="button" aria-controls="fleet-panel"><span data-icon="radar"></span>Fleet tracker</button>
-      <button type="button" aria-controls="trip-timetable"><span data-icon="calendar"></span>Full timetable</button>
-      <button type="button" aria-controls="trip-history"><span data-icon="history"></span>Departure history</button>
-      <button type="button" data-info-target="sailing-info" aria-haspopup="dialog"><span data-icon="info"></span>Sailing information</button>
+      <button type="button" aria-controls="map-options"><span data-icon="layers" aria-hidden="true"></span><span class="drawer-menu-label">Map options</span></button>
+      <button type="button" aria-controls="fleet-panel"><span data-icon="radar" aria-hidden="true"></span><span class="drawer-menu-label">Fleet tracker</span></button>
+      <button type="button" aria-controls="trip-timetable"><span data-icon="calendar" aria-hidden="true"></span><span class="drawer-menu-label">Full timetable</span></button>
+      <button type="button" aria-controls="trip-history"><span data-icon="history" aria-hidden="true"></span><span class="drawer-menu-label">Departure history</span></button>
+      <button type="button" aria-controls="sailing-info"><span data-icon="info" aria-hidden="true"></span><span class="drawer-menu-label">Sailing information</span></button>
     </nav>
-    <div class="drawer-panel" id="drawer-panel" hidden>
-      <div class="map-options-body" id="map-options" hidden>
-        <label class="region-select" id="map-region-control">
-          <span data-icon="map"></span>
-          <select id="map-region" aria-label="Map region">
-            <option value="salish">Salish Sea</option>
-            <option value="coast">BC Coast</option>
-            <option value="north">North Coast</option>
-          </select>
-          <span data-icon="chevron"></span>
-        </label>
-        <button type="button" class="map-button" id="routes-toggle" aria-pressed="true">
-          <span data-icon="layers"></span>Other ferry routes
-        </button>
-        <div class="map-options-zoom" role="group" aria-label="Zoom">
-          <button class="map-button" id="zoom-out" type="button">Zoom out</button>
-          <button class="map-button" id="zoom-in" type="button">Zoom in</button>
+    <section class="drawer-detail" id="drawer-detail" aria-labelledby="drawer-title" hidden>
+      <header class="drawer-header">
+        <button class="drawer-icon drawer-back" id="drawer-back" type="button" aria-label="Back to menu" data-icon="right"></button>
+        <div class="drawer-heading"><h2 id="drawer-title"></h2></div>
+        <button class="drawer-icon" id="drawer-detail-close" type="button" aria-label="Close menu" data-icon="close"></button>
+      </header>
+      <div class="drawer-panel" id="drawer-panel">
+        <div class="map-options-body" id="map-options" hidden>
+          <label class="region-select" id="map-region-control">
+            <span data-icon="map"></span>
+            <select id="map-region" aria-label="Map region">
+              <option value="salish">Salish Sea</option>
+              <option value="coast">BC Coast</option>
+              <option value="north">North Coast</option>
+            </select>
+            <span data-icon="chevron"></span>
+          </label>
+          <button type="button" class="map-button" id="routes-toggle" aria-pressed="true">
+            <span data-icon="layers"></span>Other ferry routes
+          </button>
+          <div class="map-options-zoom" role="group" aria-label="Zoom">
+            <button class="map-button" id="zoom-out" type="button">Zoom out</button>
+            <button class="map-button" id="zoom-in" type="button">Zoom in</button>
+          </div>
+          <label class="map-option-field" for="map-basemap">
+            Basemap
+            <select id="map-basemap">
+              <option value="standard">Coastal chart</option>
+              <option value="salish">Salish Sea (Protomaps pilot)</option>
+            </select>
+          </label>
+          <button class="map-button" id="map-download" type="button" hidden>Download Salish Sea map · 15.4 MB</button>
+          <p id="map-download-status" role="status"></p>
         </div>
-        <label class="map-option-field" for="map-basemap">
-          Basemap
-          <select id="map-basemap">
-            <option value="standard">Coastal chart</option>
-            <option value="salish">Salish Sea (Protomaps pilot)</option>
-          </select>
-        </label>
-        <button class="map-button" id="map-download" type="button" hidden>Download Salish Sea map · 15.4 MB</button>
-        <p id="map-download-status" role="status"></p>
+        <p class="trip-table-message" id="drawer-record-empty" hidden>Choose a crossing in the planner to see its records.</p>
       </div>
-      <p class="trip-table-message" id="drawer-record-empty" hidden>Choose a crossing in the planner to see its records.</p>
-    </div>
+    </section>
   </dialog>
   <dialog class="map-options-dialog info-dialog" id="info-dialog" aria-labelledby="info-title">
     <header class="map-options-header">

@@ -17,14 +17,16 @@ const menuToggle = byId('menu-toggle');
 const drawerClose = byId('drawer-close');
 const drawerBack = byId('drawer-back');
 const drawerMenu = byId('drawer-menu');
+const drawerDetail = byId('drawer-detail');
 const drawerPanel = byId('drawer-panel');
 const drawerTitle = byId('drawer-title');
 const drawerEntries = Array.from(drawerMenu.querySelectorAll('button[aria-controls]'), (button) => {
   const content = byId(button.getAttribute('aria-controls'));
   const home = content.parentElement;
   const summary = home.querySelector(':scope > summary');
-  return { button, content, home, next: content.nextElementSibling, summary, caption: summary?.lastElementChild };
+  return { button, content, home, homeHidden: content.hidden, next: content.nextElementSibling, summary, caption: summary?.lastElementChild };
 });
+const compactDrawerEntries = drawerEntries.filter(({ home }) => home.closest('main'));
 const timetableEntry = drawerEntries.find(({ content }) => content.id === 'trip-timetable');
 const feedBadge = byId('feed-badge');
 const masthead = document.querySelector('.masthead');
@@ -1254,57 +1256,74 @@ function startReplay() {
   }, 1000);
 }
 
-function closeDrawer(velocity = 0, distance = 0) {
+function closeDrawerLayer(layer, velocity = 0, distance = 0) {
   if (!appDrawer.open || drawerExit) return;
   drawerDrag = undefined;
+  const finish = () => layer === drawerDetail ? backToDrawerMenu() : appDrawer.close();
   if (reducedMotion.matches) {
-    appDrawer.close();
+    layer.style.removeProperty('transform');
+    finish();
     return;
   }
-  const transform = getComputedStyle(appDrawer).transform;
-  for (const animation of appDrawer.getAnimations()) animation.cancel();
-  appDrawer.style.removeProperty('transform');
+  const transform = getComputedStyle(layer).transform;
+  for (const animation of layer.getAnimations()) animation.cancel();
+  layer.style.removeProperty('transform');
   const duration = velocity > 0
-    ? Math.max(90, Math.min(220, (appDrawer.offsetWidth - distance) / (velocity + .8)))
+    ? Math.max(90, Math.min(220, (layer.offsetWidth - distance) / (velocity + .8)))
     : 220;
-  const exit = appDrawer.animate([
+  const exit = layer.animate([
     { transform },
     { transform: 'translateX(100%)' },
   ], { duration, easing: velocity > 0 ? 'ease-out' : 'ease-in', fill: 'forwards' });
   drawerExit = exit;
-  exit.finished.then(() => { if (drawerExit === exit) appDrawer.close(); }, () => {});
+  exit.finished.then(() => {
+    if (drawerExit !== exit) return;
+    finish();
+    drawerExit = undefined;
+    exit.cancel();
+  }, () => {});
+}
+
+function closeDrawer() {
+  closeDrawerLayer(appDrawer);
 }
 
 function returnDrawerDrag() {
-  if (drawerDrag?.active && appDrawer.open && !reducedMotion.matches) {
-    appDrawer.animate([
-      { transform: appDrawer.style.transform },
+  const drag = drawerDrag;
+  drawerDrag = undefined;
+  if (!drag?.active) return;
+  if (appDrawer.open && !reducedMotion.matches) {
+    drag.layer.animate([
+      { transform: drag.layer.style.transform },
       { transform: 'none' },
     ], { duration: 180, easing: 'ease-out' });
   }
-  drawerDrag = undefined;
-  appDrawer.style.removeProperty('transform');
+  drag.layer.style.removeProperty('transform');
 }
 
-function restoreDrawerEntry({ content, home, next, caption, summary }) {
+function restoreDrawerEntry({ content, home, homeHidden, next, caption, summary }) {
   home.insertBefore(content, next);
-  content.hidden = false;
+  content.hidden = homeHidden;
   if (caption) summary.append(caption);
 }
 
 function showDrawerView(entry) {
-  if (!compactLayout.matches && drawerEntry && drawerEntry !== entry && drawerEntry.home !== drawerPanel) {
+  if (drawerEntry && drawerEntry !== entry && drawerEntry.home !== drawerPanel &&
+      (!compactLayout.matches || !compactDrawerEntries.includes(drawerEntry))) {
     restoreDrawerEntry(drawerEntry);
   }
   if (entry && entry.content.parentElement !== drawerPanel) drawerPanel.append(entry.content);
   drawerEntry = entry;
-  drawerMenu.hidden = Boolean(entry);
-  drawerPanel.hidden = !entry;
-  drawerBack.hidden = !entry;
-  drawerTitle.textContent = entry?.button.textContent.trim() ?? 'Menu';
-  for (const { content, caption, summary } of drawerEntries) {
+  appDrawer.classList.toggle('has-detail', Boolean(entry));
+  appDrawer.setAttribute('aria-labelledby', entry ? 'drawer-title' : 'drawer-menu-title');
+  drawerDetail.hidden = !entry;
+  drawerTitle.textContent = entry?.button.textContent.trim() ?? '';
+  for (const item of drawerEntries) {
+    const { button, content, caption, summary } = item;
+    const active = item === entry;
+    if (compactDrawerEntries.includes(item)) button.hidden = !compactLayout.matches && !active;
+    button.setAttribute('aria-expanded', String(active));
     if (content.parentElement !== drawerPanel) continue;
-    const active = content === entry?.content;
     content.hidden = !active;
     if (caption) (active ? drawerTitle.parentElement : summary).append(caption);
   }
@@ -1313,16 +1332,15 @@ function showDrawerView(entry) {
 }
 
 function syncDrawerLayout() {
-  const compactEntries = drawerEntries.filter(({ home }) => home !== drawerPanel);
-  for (const { button } of compactEntries) button.hidden = !compactLayout.matches;
+  returnDrawerDrag();
   if (compactLayout.matches) {
-    drawerPanel.append(...compactEntries.map(({ content }) => content));
+    drawerPanel.append(...compactDrawerEntries.map(({ content }) => content));
     showDrawerView();
     menuToggle.before(mapViewActions);
     planner.append(mapMessage);
   } else {
     showDrawerView();
-    for (const entry of compactEntries) restoreDrawerEntry(entry);
+    for (const entry of compactDrawerEntries) restoreDrawerEntry(entry);
     mapToolbar.append(mapViewActions);
     mapSectionHeader.append(sailingSummary);
     mapToolbar.after(mapMessage);
@@ -1348,31 +1366,42 @@ plannerCards.addEventListener('click', (event) => {
   const button = event.target.closest('.trip-timetable-button');
   if (button) openDrawer(button, timetableEntry);
 });
-for (const entry of drawerEntries) entry.button.addEventListener('click', () => {
-  showDrawerView(entry);
-  drawerBack.focus({ preventScroll: true });
-});
-drawerBack.addEventListener('click', () => {
+for (const entry of drawerEntries) {
+  entry.button.title = entry.button.textContent.trim();
+  entry.button.addEventListener('click', () => {
+    if (drawerExit || entry === drawerEntry) return;
+    const entering = !drawerEntry;
+    showDrawerView(entry);
+    if (entering && !reducedMotion.matches) {
+      drawerDetail.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    }
+    drawerBack.focus({ preventScroll: true });
+  });
+}
+function backToDrawerMenu() {
   const previous = drawerEntry;
   showDrawerView();
   const target = previous && !previous.button.hidden ? previous.button : drawerClose;
   target.focus({ preventScroll: true });
-});
+}
+drawerBack.addEventListener('click', () => closeDrawerLayer(drawerDetail));
 drawerClose.addEventListener('click', () => closeDrawer());
+byId('drawer-detail-close').addEventListener('click', () => closeDrawer());
 appDrawer.addEventListener('touchstart', (event) => {
   if (event.touches.length !== 1) {
     returnDrawerDrag();
     return;
   }
-  if (drawerExit || appDrawer.getAnimations().some((animation) => animation.playState === 'running')) return;
+  const layer = drawerEntry ? drawerDetail : appDrawer;
+  if (drawerExit || [...appDrawer.getAnimations(), ...drawerDetail.getAnimations()].some((animation) => animation.playState === 'running')) return;
   const { identifier, clientX, clientY } = event.touches[0];
   const target = document.elementFromPoint(clientX, clientY);
   if (!target || target === appDrawer || !appDrawer.contains(target) ||
     target.closest('input, select, textarea, [contenteditable]')) return;
   const table = target.closest('.trip-table-wrap');
-  if (table && table.scrollWidth > table.clientWidth) return;
+  if (table?.scrollLeft > 1) return;
   drawerDrag = {
-    identifier, clientX, clientY, active: false,
+    layer, identifier, clientX, clientY, active: false,
     samples: [{ x: clientX, time: event.timeStamp }],
   };
 }, { passive: true });
@@ -1395,8 +1424,8 @@ appDrawer.addEventListener('touchmove', (event) => {
     drag.active = true;
   }
   event.preventDefault();
-  const distance = Math.max(0, Math.min(appDrawer.offsetWidth, horizontal));
-  appDrawer.style.transform = `translateX(${distance}px)`;
+  const distance = Math.max(0, Math.min(drag.layer.offsetWidth, horizontal));
+  drag.layer.style.transform = `translateX(${distance}px)`;
   drag.samples = drag.samples.filter(({ time }) => time >= event.timeStamp - 100);
   drag.samples.push({ x: touch.clientX, time: event.timeStamp });
 }, { passive: false });
@@ -1410,13 +1439,13 @@ appDrawer.addEventListener('touchend', (event) => {
     return;
   }
   if (event.cancelable) event.preventDefault();
-  const distance = Math.max(0, Math.min(appDrawer.offsetWidth, touch.clientX - drag.clientX));
+  const distance = Math.max(0, Math.min(drag.layer.offsetWidth, touch.clientX - drag.clientX));
   const recent = drag.samples.find(({ time }) => event.timeStamp - time <= 100 && event.timeStamp > time);
   const velocity = recent ? (touch.clientX - recent.x) / (event.timeStamp - recent.time) : 0;
   const flicked = velocity >= .5 && distance >= 12;
   if (distance >= 36 || flicked) {
-    appDrawer.style.transform = `translateX(${distance}px)`;
-    closeDrawer(flicked ? velocity : 0, distance);
+    drag.layer.style.transform = `translateX(${distance}px)`;
+    closeDrawerLayer(drag.layer, flicked ? velocity : 0, distance);
   } else {
     returnDrawerDrag();
   }
@@ -1426,15 +1455,16 @@ appDrawer.addEventListener('click', (event) => {
 });
 appDrawer.addEventListener('cancel', (event) => {
   event.preventDefault();
-  closeDrawer();
+  closeDrawerLayer(drawerEntry ? drawerDetail : appDrawer);
 });
 appDrawer.addEventListener('close', () => {
-  for (const animation of appDrawer.getAnimations()) animation.cancel();
+  for (const animation of [...appDrawer.getAnimations(), ...drawerDetail.getAnimations()]) animation.cancel();
   drawerExit = undefined;
   drawerDrag = undefined;
   appDrawer.style.removeProperty('transform');
+  drawerDetail.style.removeProperty('transform');
   menuToggle.setAttribute('aria-expanded', 'false');
-  if (!compactLayout.matches) showDrawerView();
+  showDrawerView();
   (drawerTrigger?.getClientRects().length ? drawerTrigger : menuToggle).focus({ preventScroll: true });
   drawerTrigger = undefined;
 });
