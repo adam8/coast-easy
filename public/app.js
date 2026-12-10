@@ -1,5 +1,5 @@
 import { createReplay } from './demo.js';
-import { setupMapSheet } from './map-sheet.js';
+import { setupInfoDialogDismissal, setupMapSheet } from './map-sheet.js';
 import { icon } from './icons.js';
 import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, supplementalPosition } from './open-waters.js';
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
@@ -145,6 +145,7 @@ try { prefersSalish = localStorage.getItem('coast-easy:basemap') === 'salish'; }
 for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
 
 const infoDialog = byId('info-dialog');
+setupInfoDialogDismissal(infoDialog);
 let infoTrigger;
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-info-target]');

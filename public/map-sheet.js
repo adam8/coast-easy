@@ -83,3 +83,79 @@ export function setupMapSheet(panel, compactLayout, onDismiss, { fullSurface = f
   compactLayout.addEventListener('change', () => { if (animation) dismiss(); else reset(); });
   return { close, reset };
 }
+
+export function setupInfoDialogDismissal(dialog) {
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let swipe;
+  let exit;
+  let pressedOutside = false;
+
+  function outside(event) {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  }
+
+  function finishSwipe(dx = 0, dy = 0) {
+    const dismiss = swipe.active && Math.hypot(dx, dy) >= 44;
+    const from = dialog.style.transform;
+    swipe = undefined;
+    dialog.style.removeProperty('transform');
+    if (reducedMotion.matches || !from) {
+      if (dismiss) dialog.close();
+      return;
+    }
+    const animation = dialog.animate([
+      { transform: from, opacity: 1 },
+      dismiss ? { transform: `translate(${dx * 1.5}px, ${dy * 1.5}px)`, opacity: 0 } : { transform: 'none', opacity: 1 },
+    ], { duration: 160, easing: 'ease-out', fill: dismiss ? 'forwards' : 'none' });
+    if (dismiss) {
+      exit = animation;
+      animation.finished.then(() => {
+        if (exit === animation) dialog.close();
+      }, () => {});
+    }
+  }
+
+  dialog.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 || exit) return;
+    pressedOutside = event.target === dialog && outside(event);
+    if (!pressedOutside && event.pointerType !== 'mouse') {
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+    }
+  });
+  dialog.addEventListener('pointermove', (event) => {
+    if (swipe?.id !== event.pointerId) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (!swipe.active) {
+      if (Math.hypot(dx, dy) < 8) return;
+      swipe.active = true;
+      dialog.getAnimations().forEach((animation) => animation.cancel());
+      dialog.setPointerCapture(event.pointerId);
+    }
+    if (!reducedMotion.matches) dialog.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+  dialog.addEventListener('pointerup', (event) => {
+    if (swipe?.id === event.pointerId) finishSwipe(event.clientX - swipe.x, event.clientY - swipe.y);
+  });
+  dialog.addEventListener('pointercancel', (event) => {
+    if (swipe?.id === event.pointerId) finishSwipe();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (pressedOutside && event.target === dialog && outside(event)) dialog.close();
+    pressedOutside = false;
+  });
+  dialog.addEventListener('close', () => {
+    swipe = undefined;
+    exit = undefined;
+    pressedOutside = false;
+    dialog.getAnimations().forEach((animation) => animation.cancel());
+    dialog.style.removeProperty('transform');
+  });
+
+  const layoutObserver = new ResizeObserver(() => {
+    dialog.classList.toggle('is-scrollable', dialog.scrollHeight > dialog.clientHeight + 1);
+  });
+  layoutObserver.observe(dialog);
+  for (const section of dialog.querySelectorAll('.info-copy')) layoutObserver.observe(section);
+}
