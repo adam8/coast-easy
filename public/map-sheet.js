@@ -95,8 +95,9 @@ export function setupInfoDialogDismissal(dialog) {
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   }
 
-  function finishSwipe(dx = 0, dy = 0) {
-    const dismiss = swipe.active && Math.hypot(dx, dy) >= 44;
+  function finishSwipe(distance = 0) {
+    const { axis } = swipe;
+    const dismiss = axis && Math.abs(distance) >= 44;
     const from = dialog.style.transform;
     swipe = undefined;
     dialog.style.removeProperty('transform');
@@ -106,7 +107,7 @@ export function setupInfoDialogDismissal(dialog) {
     }
     const animation = dialog.animate([
       { transform: from, opacity: 1 },
-      dismiss ? { transform: `translate(${dx * 1.5}px, ${dy * 1.5}px)`, opacity: 0 } : { transform: 'none', opacity: 1 },
+      dismiss ? { transform: `translate${axis}(${distance * 1.5}px)`, opacity: 0 } : { transform: 'none', opacity: 1 },
     ], { duration: 160, easing: 'ease-out', fill: dismiss ? 'forwards' : 'none' });
     if (dismiss) {
       exit = animation;
@@ -120,23 +121,27 @@ export function setupInfoDialogDismissal(dialog) {
     if (!event.isPrimary || event.button !== 0 || exit) return;
     pressedOutside = event.target === dialog && outside(event);
     if (!pressedOutside && event.pointerType !== 'mouse') {
-      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
     }
   });
   dialog.addEventListener('pointermove', (event) => {
     if (swipe?.id !== event.pointerId) return;
     const dx = event.clientX - swipe.x;
     const dy = event.clientY - swipe.y;
-    if (!swipe.active) {
-      if (Math.hypot(dx, dy) < 8) return;
-      swipe.active = true;
+    if (!swipe.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      swipe.axis = Math.abs(dx) >= Math.abs(dy) ? 'X' : 'Y';
       dialog.getAnimations().forEach((animation) => animation.cancel());
       dialog.setPointerCapture(event.pointerId);
     }
-    if (!reducedMotion.matches) dialog.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (!reducedMotion.matches) {
+      const distance = swipe.axis === 'X' ? dx : dy;
+      dialog.style.transform = `translate${swipe.axis}(${distance}px)`;
+    }
   });
   dialog.addEventListener('pointerup', (event) => {
-    if (swipe?.id === event.pointerId) finishSwipe(event.clientX - swipe.x, event.clientY - swipe.y);
+    if (swipe?.id !== event.pointerId) return;
+    finishSwipe(swipe.axis === 'X' ? event.clientX - swipe.x : event.clientY - swipe.y);
   });
   dialog.addEventListener('pointercancel', (event) => {
     if (swipe?.id === event.pointerId) finishSwipe();

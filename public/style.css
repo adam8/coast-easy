@@ -361,6 +361,10 @@ h1, .fleet-top h3 { margin: 6px 0 0; font-family: 'Manrope', 'DM Sans', sans-ser
 }
 @media (prefers-reduced-motion: no-preference) {
   .app-drawer[open] { animation: drawer-slide-in 220ms ease-out; }
+  .info-dialog[open] { animation: info-dialog-slide-in 90ms ease-out; }
+}
+@keyframes info-dialog-slide-in {
+  from { transform: translateY(14px); opacity: .85; }
 }
 @keyframes drawer-slide-in {
   from { transform: translateX(100%); }
