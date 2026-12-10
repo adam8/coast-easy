@@ -136,6 +136,12 @@ function createRouteCard(element) {
   }
   // Detached neighbors need their icons before they enter the rail.
   for (const item of element.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
+  const timetableButton = document.createElement('button');
+  timetableButton.className = 'trip-pill trip-timetable-button';
+  timetableButton.type = 'button';
+  timetableButton.textContent = 'Full timetable';
+  timetableButton.setAttribute('aria-haspopup', 'dialog');
+  timetableButton.setAttribute('aria-controls', 'app-drawer');
   const card = {
     element,
     nodes,
@@ -143,6 +149,7 @@ function createRouteCard(element) {
     dateInput: nodes['trip-date'],
     dateStrip: element.querySelector('.trip-date-strip'),
     pills: nodes['trip-pills'],
+    timetableButton,
     swap: nodes['trip-swap'],
     direction: '',
   };
@@ -301,10 +308,11 @@ function renderPills(card, trips, selected, date, message = '') {
   const dayKey = trips.length ? `${card.direction}:${date}` : undefined;
   const sameDay = dayKey === card.renderedDay;
   const buttons = trips.map((trip) => makePill(trip, date, trip === selected));
+  if (buttons.length) buttons.push(card.timetableButton);
   if (sameDay && buttons.length === pills.childElementCount &&
     buttons.every((button, index) => button.isEqualNode(pills.children[index]))) return;
 
-  const focused = pills.contains(document.activeElement) ? document.activeElement.dataset.departure : undefined;
+  const focused = pills.contains(document.activeElement) ? document.activeElement : null;
   const oldScroll = pills.scrollLeft;
   pills.replaceChildren(...buttons);
   card.renderedDay = dayKey;
@@ -312,8 +320,9 @@ function renderPills(card, trips, selected, date, message = '') {
   const selectedPill = buttons[trips.indexOf(selected)];
   pills.scrollTo({ left: sameDay ? oldScroll : selectedPill ? pillScrollPosition(pills, selectedPill) : 0, behavior: 'instant' });
   updatePillTabStop(pills);
-  if (focused !== undefined) {
-    const replacement = sameDay && buttons.find((button) => button.dataset.departure === focused && !button.disabled);
+  if (focused) {
+    const replacement = focused === card.timetableButton ? card.timetableButton : sameDay && buttons.find((button) =>
+      button.dataset.departure === focused.dataset.departure && !button.disabled);
     (replacement || pills).focus({ preventScroll: true });
   }
 }
@@ -671,7 +680,7 @@ onScrollSettled(routeCards, selectSnappedRoute);
 function bindCardControls(card) {
   const { ports, pills, dateInput, dateStrip, swap } = card;
   pills.addEventListener('click', (event) => {
-    const pill = event.target.closest('.trip-pill:not(:disabled)');
+    const pill = event.target.closest('.trip-pill[data-departure]:not(:disabled)');
     if (!pill) return;
     preferredDeparture = Number(pill.dataset.departure);
     render();

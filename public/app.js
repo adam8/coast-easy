@@ -25,6 +25,7 @@ const drawerEntries = Array.from(drawerMenu.querySelectorAll('button[aria-contro
   const summary = home.querySelector(':scope > summary');
   return { button, content, home, next: content.nextElementSibling, summary, caption: summary?.lastElementChild };
 });
+const timetableEntry = drawerEntries.find(({ content }) => content.id === 'trip-timetable');
 const feedBadge = byId('feed-badge');
 const masthead = document.querySelector('.masthead');
 const planner = byId('sailings');
@@ -131,6 +132,7 @@ let layoutFrame = 0;
 let animatePlanFit = false;
 let drawerExit;
 let drawerEntry;
+let drawerTrigger;
 let drawerDrag;
 let historyFrame;
 let pendingVesselFocus;
@@ -1284,14 +1286,24 @@ function returnDrawerDrag() {
   appDrawer.style.removeProperty('transform');
 }
 
+function restoreDrawerEntry({ content, home, next, caption, summary }) {
+  home.insertBefore(content, next);
+  content.hidden = false;
+  if (caption) summary.append(caption);
+}
+
 function showDrawerView(entry) {
+  if (!compactLayout.matches && drawerEntry && drawerEntry !== entry && drawerEntry.home !== drawerPanel) {
+    restoreDrawerEntry(drawerEntry);
+  }
+  if (entry && entry.content.parentElement !== drawerPanel) drawerPanel.append(entry.content);
   drawerEntry = entry;
   drawerMenu.hidden = Boolean(entry);
   drawerPanel.hidden = !entry;
   drawerBack.hidden = !entry;
   drawerTitle.textContent = entry?.button.textContent.trim() ?? 'Menu';
-  for (const { content, caption, summary, button } of drawerEntries) {
-    if (button.hidden) continue;
+  for (const { content, caption, summary } of drawerEntries) {
+    if (content.parentElement !== drawerPanel) continue;
     const active = content === entry?.content;
     content.hidden = !active;
     if (caption) (active ? drawerTitle.parentElement : summary).append(caption);
@@ -1310,11 +1322,7 @@ function syncDrawerLayout() {
     planner.append(mapMessage);
   } else {
     showDrawerView();
-    for (const { content, home, next, caption, summary } of compactEntries) {
-      home.insertBefore(content, next);
-      content.hidden = false;
-      if (caption) summary.append(caption);
-    }
+    for (const entry of compactEntries) restoreDrawerEntry(entry);
     mapToolbar.append(mapViewActions);
     mapSectionHeader.append(sailingSummary);
     mapToolbar.after(mapMessage);
@@ -1326,12 +1334,19 @@ function syncDrawerLayout() {
   fitMap();
 }
 
-menuToggle.addEventListener('click', () => {
+function openDrawer(trigger, entry) {
   if (appDrawer.open) return;
-  showDrawerView();
+  drawerTrigger = trigger;
+  showDrawerView(entry);
   appDrawer.showModal();
   menuToggle.setAttribute('aria-expanded', 'true');
-  drawerClose.focus({ preventScroll: true });
+  (entry ? drawerBack : drawerClose).focus({ preventScroll: true });
+}
+
+menuToggle.addEventListener('click', () => openDrawer(menuToggle));
+plannerCards.addEventListener('click', (event) => {
+  const button = event.target.closest('.trip-timetable-button');
+  if (button) openDrawer(button, timetableEntry);
 });
 for (const entry of drawerEntries) entry.button.addEventListener('click', () => {
   showDrawerView(entry);
@@ -1340,7 +1355,8 @@ for (const entry of drawerEntries) entry.button.addEventListener('click', () => 
 drawerBack.addEventListener('click', () => {
   const previous = drawerEntry;
   showDrawerView();
-  previous?.button.focus({ preventScroll: true });
+  const target = previous && !previous.button.hidden ? previous.button : drawerClose;
+  target.focus({ preventScroll: true });
 });
 drawerClose.addEventListener('click', () => closeDrawer());
 appDrawer.addEventListener('touchstart', (event) => {
@@ -1418,7 +1434,9 @@ appDrawer.addEventListener('close', () => {
   drawerDrag = undefined;
   appDrawer.style.removeProperty('transform');
   menuToggle.setAttribute('aria-expanded', 'false');
-  menuToggle.focus({ preventScroll: true });
+  if (!compactLayout.matches) showDrawerView();
+  (drawerTrigger?.getClientRects().length ? drawerTrigger : menuToggle).focus({ preventScroll: true });
+  drawerTrigger = undefined;
 });
 compactLayout.addEventListener('change', syncDrawerLayout);
 syncDrawerLayout();
