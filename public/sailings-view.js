@@ -133,9 +133,12 @@ function updateDateSelectionProgress(strip) {
   for (const { tile, offset, spacing } of dates) {
     const distance = Math.abs(offset);
     const progress = distance < .75 ? 1 : Math.max(0, 1 - distance / spacing);
-    if (tile.matches('.trip-date-neighbor') && progress > .15) renderFullNeighborDate(tile);
-    tile.style.setProperty('--date-shift', expansionBefore);
-    tile.style.setProperty('--date-selection-progress', String(progress));
+    const leavingLeft = offset < 0 && distance <= spacing + 1;
+    const displayProgress = leavingLeft ? 1 : progress;
+    if (tile.matches('.trip-date-neighbor') && displayProgress > .15) renderFullNeighborDate(tile);
+    // Keep the outgoing date at full width and move its extra width past the left edge.
+    tile.style.setProperty('--date-shift', expansionBefore + progress - displayProgress);
+    tile.style.setProperty('--date-selection-progress', String(displayProgress));
     expansionBefore += progress;
   }
 }
