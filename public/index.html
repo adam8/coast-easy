@@ -276,6 +276,14 @@
       <h2 id="info-title"></h2>
       <button class="map-button icon-only" id="info-close" type="button" aria-label="Close information" data-icon="close" autofocus></button>
     </header>
+    <section class="info-copy" id="location-help" data-title="Allow location access" hidden>
+      <p data-platform="ios" hidden>On iPhone or iPad, open Safari’s page menu beside the address bar. In <strong>Website Settings</strong>, set <strong>Location</strong> to <strong>Allow</strong>. If you opened Coast Easy from your Home Screen, you can also try it in Safari.</p>
+      <p data-platform="ios" hidden>If Safari still can’t get your location, check <strong>Settings → Privacy &amp; Security → Location Services</strong>. Turn on Location Services and check that Safari Websites can use your location.</p>
+      <p data-platform="android" hidden>In Chrome, tap the site controls icon beside the address bar. Open <strong>Permissions</strong> and allow <strong>Location</strong> for Coast Easy. You can also reset the site’s permissions to get the prompt again.</p>
+      <p data-platform="android" hidden>If it’s still blocked, check that Location is on in Android Settings and that your browser has permission to use it.</p>
+      <p data-platform="browser" hidden>Open the site controls beside the address bar and allow <strong>Location</strong> for Coast Easy. Then try again.</p>
+      <button class="map-button" id="location-retry" type="button">Try again</button>
+    </section>
     <section class="info-copy" id="sailing-info" data-title="Sailing information" hidden>
       <p id="trip-booking-details" hidden>Vehicle travel from Horseshoe Bay to Departure Bay requires advance booking. <a href="https://www.bcferries.com/hsb-travel" target="_blank" rel="noopener">BC Ferries booking information</a></p>
       <p><a id="trip-conditions-link" href="https://www.bcferries.com/current-conditions" target="_blank" rel="noopener">BC Ferries Current Conditions</a></p>

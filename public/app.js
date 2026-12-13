@@ -148,14 +148,17 @@ for (const element of document.querySelectorAll('[data-icon]')) element.innerHTM
 const infoDialog = byId('info-dialog');
 setupInfoDialogDismissal(infoDialog);
 let infoTrigger;
-document.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-info-target]');
-  if (!button) return;
-  const content = byId(button.dataset.infoTarget);
+function showInfo(id, trigger) {
+  const content = byId(id);
   for (const section of infoDialog.querySelectorAll('.info-copy')) section.hidden = section !== content;
   byId('info-title').textContent = content.dataset.title;
-  infoTrigger = button;
+  infoTrigger = trigger;
   infoDialog.showModal();
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-info-target]');
+  if (button) showInfo(button.dataset.infoTarget, button);
 });
 byId('info-close').addEventListener('click', () => infoDialog.close());
 infoDialog.addEventListener('close', () => infoTrigger?.focus({ preventScroll: true }));
@@ -734,6 +737,16 @@ function setUpLocationTracking() {
     if (message) statusTimer = setTimeout(() => { status.textContent = ''; }, 5000);
   }
 
+  function showLocationHelp() {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const platform = ios ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'browser';
+    for (const group of byId('location-help').querySelectorAll('[data-platform]')) {
+      group.hidden = group.dataset.platform !== platform;
+    }
+    showInfo('location-help', button);
+  }
+
   function remember(enabled) {
     try {
       if (enabled) localStorage.setItem(preference, 'true');
@@ -824,13 +837,19 @@ function setUpLocationTracking() {
     }, ({ code }) => {
       if (tracking !== watch) return;
       stop();
-      if (code === 1) remember(false);
-      showStatus(code === 1
-        ? 'Location access is blocked. Allow it in your browser settings and try again.'
-        : 'Couldn’t find your location. Try again.');
+      if (code === 1) {
+        remember(false);
+        showLocationHelp();
+      } else {
+        showStatus('Couldn’t find your location. Try again.');
+      }
     }, { timeout: 15_000 });
   }
 
+  byId('location-retry').addEventListener('click', () => {
+    infoDialog.close();
+    start();
+  });
   button.disabled = false;
   button.addEventListener('click', () => {
     if (tracking) {
