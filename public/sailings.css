@@ -74,7 +74,9 @@
 }
 .trip-date-short {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--date-preview-width) - 2px);
   display: grid;
   place-content: center;
   justify-items: center;
