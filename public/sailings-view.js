@@ -107,22 +107,36 @@ function centerOffset(strip, item) {
   return bounds.left + bounds.width / 2 - (rail.left + rail.width / 2);
 }
 
+function dateStripStart(strip) {
+  return strip.getBoundingClientRect().left + parseFloat(getComputedStyle(strip).scrollPaddingLeft);
+}
+
+function alignSelectedDate(strip) {
+  if (!strip.clientWidth) return;
+  const slot = strip.querySelector('.trip-date-field').parentElement;
+  strip.scrollLeft += slot.getBoundingClientRect().left - dateStripStart(strip);
+  updateDateSelectionProgress(strip);
+}
+
 function updateDateSelectionProgress(strip) {
-  const bounds = strip.getBoundingClientRect();
-  const center = bounds.left + bounds.width / 2;
-  const selected = strip.querySelector('.trip-date-field');
-  const dateWidth = selected.getBoundingClientRect().width;
-  const spacing = dateWidth + Number.parseFloat(getComputedStyle(strip).columnGap);
-  const dates = Array.from(strip.querySelectorAll(':scope > :not([hidden])'), (tile) => {
-    const bounds = tile.getBoundingClientRect();
-    return { tile, offset: bounds.left + bounds.width / 2 - center };
-  });
-  for (const { tile, offset } of dates) {
-    const progress = spacing ? Math.max(0, 1 - Math.abs(offset) / spacing) : 0;
-    const side = offset < 0 ? 'before' : 'after';
-    if (tile.dataset.peekSide !== side) tile.dataset.peekSide = side;
-    if (tile !== selected && progress > .15) renderFullNeighborDate(tile);
+  if (!strip.clientWidth) return;
+  const start = dateStripStart(strip);
+  const gap = parseFloat(getComputedStyle(strip).columnGap);
+  const dates = Array.from(strip.children, (slot) => {
+    const tile = slot.firstElementChild;
+    if (tile.hidden) return null;
+    const { left, width } = slot.getBoundingClientRect();
+    return { tile, offset: left - start, spacing: width + gap };
+  }).filter(Boolean);
+  // Expand the artwork without changing the scroll snap points.
+  let expansionBefore = 0;
+  for (const { tile, offset, spacing } of dates) {
+    const distance = Math.abs(offset);
+    const progress = distance < .75 ? 1 : Math.max(0, 1 - distance / spacing);
+    if (tile.matches('.trip-date-neighbor') && progress > .15) renderFullNeighborDate(tile);
+    tile.style.setProperty('--date-shift', expansionBefore);
     tile.style.setProperty('--date-selection-progress', String(progress));
+    expansionBefore += progress;
   }
 }
 
@@ -159,17 +173,18 @@ function createRouteCard(element) {
     oneWay: card.swap.querySelector('[data-icon="arrow-right"]'),
   };
   for (const direction of [-1, 1]) {
-    let edge = card.dateStrip.querySelector(`[data-step="${direction}"]`);
+    let edge = card.dateStrip.querySelector(`[data-step="${direction}"]`).parentElement;
     for (let distance = 2; distance <= dateBrowseDays; distance++) {
-      const button = edge.cloneNode(true);
-      button.dataset.step = String(direction * distance);
-      if (direction < 0) edge.before(button);
-      else edge.after(button);
-      edge = button;
+      const slot = edge.cloneNode(true);
+      slot.firstElementChild.dataset.step = String(direction * distance);
+      if (direction < 0) edge.before(slot);
+      else edge.after(slot);
+      edge = slot;
     }
   }
   bindCardControls(card);
   pillResize.observe(card.pills);
+  dateResize.observe(card.dateStrip);
   return card;
 }
 
@@ -203,6 +218,7 @@ function syncRouteCards(direction) {
   for (const card of visibleCards) {
     if (cards.includes(card)) continue;
     pillResize.unobserve(card.pills);
+    dateResize.unobserve(card.dateStrip);
     card.element.remove();
   }
   for (const [slot, card] of cards.entries()) {
@@ -421,8 +437,7 @@ function renderDateNeighbors(card, date, start) {
     const label = step === -1 ? 'Previous day' : step === 1 ? 'Next day' : 'Sailing date';
     button.setAttribute('aria-label', `${label}, ${weekday}, ${shortDate(stamp)}`);
   }
-  card.dateStrip.scrollLeft += centerOffset(card.dateStrip, card.dateInput.closest('label'));
-  updateDateSelectionProgress(card.dateStrip);
+  alignSelectedDate(card.dateStrip);
 }
 
 function renderDate(card, date, start) {
@@ -731,7 +746,7 @@ function bindCardControls(card) {
       chooseDate(button);
       return;
     }
-    dateStrip.scrollBy({ left: centerOffset(dateStrip, button), behavior: 'smooth' });
+    dateStrip.scrollBy({ left: button.parentElement.getBoundingClientRect().left - dateStripStart(dateStrip), behavior: 'smooth' });
   };
   dateStrip.addEventListener('click', (event) => moveToDate(event.target.closest('.trip-date-neighbor')));
   dateStrip.addEventListener('scroll', () => updateDateSelectionProgress(dateStrip), { passive: true });
@@ -743,10 +758,11 @@ function bindCardControls(card) {
   });
   onScrollSettled(dateStrip, () => {
     if (card !== activeCard) return;
+    const start = dateStripStart(dateStrip);
     let neighbor;
-    let nearestDistance = Math.abs(centerOffset(dateStrip, dateField));
+    let nearestDistance = Math.abs(dateField.parentElement.getBoundingClientRect().left - start);
     for (const button of dateStrip.querySelectorAll('.trip-date-neighbor:not([hidden])')) {
-      const distance = Math.abs(centerOffset(dateStrip, button));
+      const distance = Math.abs(button.parentElement.getBoundingClientRect().left - start);
       if (distance >= nearestDistance) continue;
       nearestDistance = distance;
       neighbor = button;
@@ -757,6 +773,9 @@ function bindCardControls(card) {
 
 const pillResize = new ResizeObserver((entries) => {
   for (const { target } of entries) updatePillTabStop(target);
+});
+const dateResize = new ResizeObserver((entries) => {
+  for (const { target } of entries) alignSelectedDate(target);
 });
 activeCard = createRouteCard(initialCard);
 visibleCards = [activeCard];

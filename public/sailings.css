@@ -22,27 +22,37 @@
 .map-section h2 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.04em; font-size: 1.25rem; }
 .trip-date-row { container-type: inline-size; width: 100%; min-width: 0; margin-inline: auto; padding-block: 4px; }
 .trip-date-strip {
-  --date-peek: clamp(28px, calc((100cqi - 176px) / 2), 43px);
+  --date-inset: 8px;
+  --date-gap: 5px;
+  --date-preview-width: clamp(30px, 11cqi, 44px);
+  --date-expansion: max(0px, calc(100cqi - 2 * var(--date-inset) - 4 * var(--date-preview-width) - 3 * var(--date-gap)));
   display: flex;
-  gap: 5px;
-  padding: 2px var(--date-peek);
+  gap: var(--date-gap);
+  padding: 2px var(--date-inset);
+  scroll-padding-inline-start: var(--date-inset);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   overflow-anchor: none;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.trip-date-strip > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; }
+.trip-date-slot { position: relative; flex: 0 0 var(--date-preview-width); min-height: 44px; scroll-snap-align: start; pointer-events: none; }
+.trip-date-slot:has(> [hidden]) { display: none; }
+.trip-date-strip::after { content: ''; flex: 0 0 calc(100% - var(--date-preview-width) - var(--date-gap)); }
 .trip-date-strip, .trip-pills {
-  --strip-edge-fade: linear-gradient(to right, rgb(0 0 0 / 30%), #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 30%));
+  --strip-edge-fade: linear-gradient(to right, transparent, #000 var(--date-inset), #000 calc(100% - var(--date-inset)), transparent);
   -webkit-mask-image: var(--strip-edge-fade);
   mask-image: var(--strip-edge-fade);
 }
 .trip-pills { --strip-edge-fade: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 30%)); }
 .trip-date-field, .trip-date-neighbor {
   --date-selection-progress: 0;
-  position: relative;
-  min-height: 44px;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--date-expansion) * var(--date-shift, 0));
+  width: calc(var(--date-preview-width) + var(--date-expansion) * var(--date-selection-progress));
+  overflow: hidden;
+  pointer-events: auto;
   padding: 0;
   border: 1px solid var(--control-border);
   border-radius: 8px;
@@ -64,8 +74,7 @@
 }
 .trip-date-short {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 4px;
+  inset: 0;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -75,7 +84,6 @@
   opacity: calc(1 - clamp(0, (var(--date-selection-progress) - .15) * 3, 1));
   pointer-events: none;
 }
-[data-peek-side="before"] > .trip-date-short { inset-inline-start: auto; inset-inline-end: 4px; }
 .trip-date-short span + span { font-size: .875rem; font-weight: 750; }
 .trip-date-full {
   position: absolute;
@@ -84,7 +92,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding-inline: 8px;
+  padding-inline: 5px;
+  line-height: 1.1;
   font-size: .875rem;
   font-weight: 800;
   opacity: clamp(0, (var(--date-selection-progress, 0) - .15) * 3, 1);
