@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import {
   clock, connectedPorts, dateOf, departureDelay, directions, fetchConditions, isFresh, localNow,
-  mergeReports, midnight, minutesPerDay, shortDate, terminals, timetable, weekdayName,
+  mergeReports, midnight, minutesPerDay, sailingClocks, shortDate, terminals, timetable, weekdayName,
 } from './sailings.js';
 
 const byId = (id) => document.getElementById(id);
@@ -285,8 +285,8 @@ function arrivalLabel(trip) {
 
 function makeSailingTimes(departure, arrival, arrivalDay) {
   const times = element('span', '', 'trip-pill-times');
-  times.append(element('span', departure), ' ', element('span', `→ ${arrival}`));
-  if (arrivalDay) times.append(' ', element('span', `· ${arrivalDay}`));
+  times.append(element('span', departure), ' ', element('span', `→ ${arrival}`, 'trip-pill-arrival'));
+  if (arrivalDay) times.append(' ', element('span', `· ${arrivalDay}`, 'trip-pill-arrival'));
   return times;
 }
 
@@ -298,8 +298,7 @@ const emptyDay = 'No sailings are scheduled for this date.';
 
 function makePill(trip, date, selected) {
   const pill = element('button', '', 'trip-pill');
-  const departure = clock(trip.scheduled);
-  const arrival = clock(trip.arrival);
+  const { departure, arrival, shortArrival } = sailingClocks(trip.scheduled, trip.arrival);
   const arrivalDay = dateOf(trip.arrival) === date ? '' : shortDate(trip.arrival);
   const details = [trip.status === 'Scheduled' ? '' : trip.status, trip.approximate ? 'Approx. arrival' : '']
     .filter(Boolean).join(' · ');
@@ -308,7 +307,7 @@ function makePill(trip, date, selected) {
   pill.dataset.departure = String(trip.scheduled);
   pill.setAttribute('aria-pressed', String(selected));
   pill.setAttribute('aria-label', `Departs ${departure}, arrives ${arrival}${arrivalDay ? ' · ' + arrivalDay : ''}${details ? ', ' + details : ''}`);
-  pill.append(makeSailingTimes(departure, arrival, arrivalDay));
+  pill.append(makeSailingTimes(departure, shortArrival, arrivalDay));
   if (details) pill.append(element('span', details, 'trip-pill-status'));
   return pill;
 }

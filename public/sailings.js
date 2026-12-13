@@ -34,6 +34,19 @@ export const dateOf = (stamp) => new Date(stamp * minute).toISOString().slice(0,
 export const shortDate = (stamp) => dayFormat.format(stamp * minute);
 export const weekdayName = (stamp) => weekdayFormat.format(stamp * minute);
 export const clock = (stamp) => timeFormat.format(stamp * minute);
+export function sailingClocks(departureStamp, arrivalStamp) {
+  const departureParts = timeFormat.formatToParts(departureStamp * minute);
+  const arrivalParts = timeFormat.formatToParts(arrivalStamp * minute);
+  const text = (parts) => parts.map(({ value }) => value).join('');
+  const departure = text(departureParts);
+  const arrival = text(arrivalParts);
+  const arrivalPeriod = arrivalParts.find(({ type }) => type === 'dayPeriod');
+  const departurePeriod = departureParts.find(({ type }) => type === 'dayPeriod');
+  const shortArrival = arrivalPeriod && arrivalPeriod.value === departurePeriod?.value
+    ? text(arrivalParts.filter(({ type }) => type !== 'dayPeriod')).trim()
+    : arrival;
+  return { departure, arrival, shortArrival };
+}
 export const inputClock = (stamp) => new Date(stamp * minute).toISOString().slice(11, 16);
 export function midnight(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return null;
