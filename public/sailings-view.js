@@ -647,6 +647,19 @@ export function mapPortAction(port) {
   return anchor && connectedPorts(anchor, routeAnchor).includes(port) ? oppositePort(routeAnchor) : 'from';
 }
 
+export function chooseDepartureRoute(port) {
+  const destinations = connectedPorts(port, 'from');
+  if (!destinations.length) return;
+
+  const destination = destinations.reduce((shortest, candidate) =>
+    directions[port + candidate].duration < directions[port + shortest].duration ? candidate : shortest);
+  if (activeCard.ports.from.value === port && activeCard.ports.to.value === destination) return;
+
+  routeAnchor = 'from';
+  setCardDirection(activeCard, port + destination);
+  editPlan();
+}
+
 export function chooseMapPort(port) {
   const side = mapPortAction(port);
   const { ports } = activeCard;

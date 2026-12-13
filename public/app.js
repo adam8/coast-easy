@@ -5,7 +5,7 @@ import { supplementalAttribution, supplementalFeedUrl, supplementalMaxAge, suppl
 import { loadReports, mergeReport, recentTrail, saveReports, trailWindow } from './report-cache.js';
 import { hasSavedSalishMap, salishBasemap, salishMapBounds, saveSalishMap } from './salish-map.js';
 import { connectedPorts, terminals } from './sailings.js';
-import { chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
+import { chooseDepartureRoute, chooseMapPort, mapPortAction, showSailings } from './sailings-view.js';
 import { setupVesselHistory } from './vessel-history.js';
 import { vesselPhotos } from './vessel-photos.js';
 
@@ -825,9 +825,12 @@ function setUpLocationTracking() {
         showStatus('');
       }
       if (firstFix) {
-        cameraFocus = null;
         const bounds = new maplibregl.LngLatBounds(point, point);
-        if (closest) bounds.extend(closest.geometry.coordinates);
+        if (closest) {
+          chooseDepartureRoute(mapTerminalCodes.get(closest.properties.name));
+          for (const routePoint of planPoints()) bounds.extend(routePoint);
+        }
+        cameraFocus = null;
         map.fitBounds(bounds, {
           padding: compactLayout.matches ? compactMapPadding() : 55,
           duration: mapMoveDuration(),
