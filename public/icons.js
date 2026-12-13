@@ -11,6 +11,7 @@ const paths = {
   swap: '<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>',
   'arrow-right': '<path d="M4 12h16m-5-5 5 5-5 5"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
+  location: '<path d="m3.5 10 17-6.5-6.5 17-2.8-7.7z"/>',
   focus: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
   map: '<path d="M9 17l-6 3V6l6-3 6 3 6-3v14l-6 3zM9 3v14m6-11v14"/>',
   signal: '<circle cx="12" cy="12" r="1"/><path d="M9 9a4.2 4.2 0 0 0 0 6m6-6a4.2 4.2 0 0 1 0 6M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12"/>',

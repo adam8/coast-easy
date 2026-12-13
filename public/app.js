@@ -718,6 +718,141 @@ function terminalPoint(name) {
   return geography.terminals.features.find(({ properties }) => properties.name === name)?.geometry.coordinates;
 }
 
+function setUpLocationTracking() {
+  const button = byId('location-toggle');
+  const status = byId('location-status');
+  const preference = 'coast-easy-location-enabled';
+  let tracking;
+  let statusTimer;
+  let nearest;
+  let positionMarker;
+  let terminalMarker;
+
+  function showStatus(message) {
+    clearTimeout(statusTimer);
+    status.textContent = message;
+    if (message) statusTimer = setTimeout(() => { status.textContent = ''; }, 5000);
+  }
+
+  function remember(enabled) {
+    try {
+      if (enabled) localStorage.setItem(preference, 'true');
+      else localStorage.removeItem(preference);
+    } catch {
+      // Tracking also works when browser storage is disabled.
+    }
+  }
+
+  function marker(className, label) {
+    const element = document.createElement('div');
+    element.className = className;
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', label);
+    element.title = label;
+    return new maplibregl.Marker({ element });
+  }
+
+  function stop() {
+    navigator.geolocation.clearWatch(tracking.id);
+    tracking = undefined;
+    button.setAttribute('aria-pressed', 'false');
+    button.removeAttribute('aria-busy');
+    button.title = 'Track my location';
+    positionMarker?.remove();
+    terminalMarker?.remove();
+    positionMarker = terminalMarker = nearest = undefined;
+    showStatus('');
+  }
+
+  const departures = geography.terminals.features.filter(({ properties }) => {
+    const code = mapTerminalCodes.get(properties.name);
+    return code && connectedPorts(code, 'from').length;
+  });
+
+  function start() {
+    if (tracking) return;
+    if (!navigator.geolocation) {
+      showStatus('Location is unavailable in this browser.');
+      return;
+    }
+    const watch = {};
+    tracking = watch;
+    button.setAttribute('aria-pressed', 'true');
+    button.setAttribute('aria-busy', 'true');
+    button.title = 'Stop tracking my location';
+    showStatus('Finding your location…');
+    watch.id = navigator.geolocation.watchPosition(({ coords }) => {
+      if (tracking !== watch) return;
+      const point = new maplibregl.LngLat(coords.longitude, coords.latitude);
+      let closest;
+      let distance = Infinity;
+      for (const terminal of departures) {
+        const meters = point.distanceTo(maplibregl.LngLat.convert(terminal.geometry.coordinates));
+        if (meters < distance) {
+          closest = terminal;
+          distance = meters;
+        }
+      }
+      const firstFix = !positionMarker;
+      if (firstFix) {
+        positionMarker = marker('user-location-marker', 'Your location').setLngLat(point).addTo(map);
+        remember(true);
+        button.removeAttribute('aria-busy');
+      } else {
+        positionMarker.setLngLat(point);
+      }
+      if (closest !== nearest) {
+        nearest = closest;
+        terminalMarker?.remove();
+        const name = closest.properties.name;
+        terminalMarker = marker('nearest-terminal-marker', 'Closest ferry departure: ' + name)
+          .setLngLat(closest.geometry.coordinates).addTo(map);
+        showStatus('Closest ferry departure: ' + name);
+      } else if (firstFix) {
+        showStatus('');
+      }
+      if (firstFix) {
+        cameraFocus = null;
+        const bounds = new maplibregl.LngLatBounds(point, point);
+        if (closest) bounds.extend(closest.geometry.coordinates);
+        map.fitBounds(bounds, {
+          padding: compactLayout.matches ? compactMapPadding() : 55,
+          duration: mapMoveDuration(),
+          maxZoom: 12,
+        });
+      }
+    }, ({ code }) => {
+      if (tracking !== watch) return;
+      stop();
+      if (code === 1) remember(false);
+      showStatus(code === 1
+        ? 'Location access is blocked. Allow it in your browser settings and try again.'
+        : 'Couldn’t find your location. Try again.');
+    }, { timeout: 15_000 });
+  }
+
+  button.disabled = false;
+  button.addEventListener('click', () => {
+    if (tracking) {
+      stop();
+      remember(false);
+    } else {
+      start();
+    }
+  });
+
+  async function resume() {
+    try {
+      if (localStorage.getItem(preference) !== 'true') return;
+      const permission = await navigator.permissions?.query({ name: 'geolocation' });
+      if (permission?.state === 'granted' && localStorage.getItem(preference) === 'true') start();
+    } catch {
+      // Browsers without a permission query can still start tracking with a tap.
+    }
+  }
+  resume();
+}
+
 function updatePlannedCrossings() {
   const { from, to } = tripPorts ?? {};
   const destinations = from && !to ? connectedPorts(from, 'from') : [];
@@ -1086,6 +1221,7 @@ function initMap() {
   map.on('mouseenter', terminalLayers, () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', terminalLayers, () => { map.getCanvas().style.cursor = ''; });
   if (prefersSalish) refreshBasemap();
+  setUpLocationTracking();
 }
 
 showSailings(updateSailingMap);
