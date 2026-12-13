@@ -38,7 +38,11 @@
 }
 .trip-date-slot { position: relative; flex: 0 0 var(--date-preview-width); min-height: 44px; scroll-snap-align: start; pointer-events: none; }
 .trip-date-slot:has(> [hidden]) { display: none; }
-.trip-date-strip::after { content: ''; flex: 0 0 calc(100% - var(--date-preview-width) - var(--date-gap)); }
+.trip-date-slot[inert] { scroll-snap-align: none; }
+.trip-date-strip::after {
+  content: '';
+  flex: 0 0 calc(100% - (1 + var(--date-end-previews, 0)) * (var(--date-preview-width) + var(--date-gap)));
+}
 .trip-date-strip, .trip-pills {
   --strip-edge-fade: linear-gradient(to right, transparent, #000 var(--date-inset), #000 calc(100% - var(--date-inset)), transparent);
   -webkit-mask-image: var(--strip-edge-fade);

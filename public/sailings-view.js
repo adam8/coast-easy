@@ -12,6 +12,7 @@ const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const dateBrowseDays = 7;
+const datePreviewCount = 3;
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
   BKY: 'Buckley Bay (Vancouver Island)',
@@ -177,9 +178,12 @@ function createRouteCard(element) {
   };
   for (const direction of [-1, 1]) {
     let edge = card.dateStrip.querySelector(`[data-step="${direction}"]`).parentElement;
-    for (let distance = 2; distance <= dateBrowseDays; distance++) {
+    // Keep three dates beyond the last forward snap point ready to slide in.
+    const days = direction < 0 ? dateBrowseDays : dateBrowseDays + datePreviewCount;
+    for (let distance = 2; distance <= days; distance++) {
       const slot = edge.cloneNode(true);
       slot.firstElementChild.dataset.step = String(direction * distance);
+      slot.inert = distance > dateBrowseDays;
       if (direction < 0) edge.before(slot);
       else edge.after(slot);
       edge = slot;
@@ -427,6 +431,7 @@ function renderDateNeighbors(card, date, start) {
   const rangeKey = date + ':' + (schedule?.validFrom ?? '') + ':' + (schedule?.validTo ?? '');
   if (card.dateRangeKey === rangeKey) return;
   card.dateRangeKey = rangeKey;
+  let endPreviews = 0;
   for (const button of card.dateStrip.querySelectorAll('.trip-date-neighbor')) {
     const step = Number(button.dataset.step);
     const stamp = start === null ? null : start + step * minutesPerDay;
@@ -434,12 +439,14 @@ function renderDateNeighbors(card, date, start) {
     button.hidden = !neighbor || Boolean(schedule && (neighbor < schedule.validFrom || neighbor > schedule.validTo));
     button.dataset.date = neighbor;
     if (button.hidden) continue;
+    if (button.parentElement.inert) endPreviews++;
     const weekday = weekdayName(stamp);
     renderShortDate(button, neighbor, weekday);
     if (Math.abs(step) === 1) renderFullNeighborDate(button);
     const label = step === -1 ? 'Previous day' : step === 1 ? 'Next day' : 'Sailing date';
     button.setAttribute('aria-label', `${label}, ${weekday}, ${shortDate(stamp)}`);
   }
+  card.dateStrip.style.setProperty('--date-end-previews', endPreviews);
   alignSelectedDate(card.dateStrip);
 }
 
@@ -764,7 +771,7 @@ function bindCardControls(card) {
     const start = dateStripStart(dateStrip);
     let neighbor;
     let nearestDistance = Math.abs(dateField.parentElement.getBoundingClientRect().left - start);
-    for (const button of dateStrip.querySelectorAll('.trip-date-neighbor:not([hidden])')) {
+    for (const button of dateStrip.querySelectorAll('.trip-date-slot:not([inert]) > .trip-date-neighbor:not([hidden])')) {
       const distance = Math.abs(button.parentElement.getBoundingClientRect().left - start);
       if (distance >= nearestDistance) continue;
       nearestDistance = distance;
