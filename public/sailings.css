@@ -25,6 +25,7 @@
   --date-inset: 8px;
   --date-gap: 5px;
   --date-preview-width: clamp(30px, 11cqi, 44px);
+  --date-right-fade: var(--date-inset);
   --date-expansion: max(0px, calc(100cqi - 2 * var(--date-inset) - 4 * var(--date-preview-width) - 3 * var(--date-gap)));
   display: flex;
   gap: var(--date-gap);
@@ -36,6 +37,9 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
+.trip-date-strip:has([data-step="4"]:not([hidden])) {
+  --date-right-fade: calc(var(--date-inset) + var(--date-preview-width) * .65);
+}
 .trip-date-slot { position: relative; flex: 0 0 var(--date-preview-width); min-height: 44px; scroll-snap-align: start; pointer-events: none; }
 .trip-date-slot:has(> [hidden]) { display: none; }
 .trip-date-slot[inert] { scroll-snap-align: none; }
@@ -44,7 +48,7 @@
   flex: 0 0 calc(100% - (1 + var(--date-end-previews, 0)) * (var(--date-preview-width) + var(--date-gap)));
 }
 .trip-date-strip, .trip-pills {
-  --strip-edge-fade: linear-gradient(to right, transparent, #000 var(--date-inset), #000 calc(100% - var(--date-inset)), transparent);
+  --strip-edge-fade: linear-gradient(to right, transparent, #000 var(--date-inset), #000 calc(100% - var(--date-right-fade)), transparent);
   -webkit-mask-image: var(--strip-edge-fade);
   mask-image: var(--strip-edge-fade);
 }
@@ -100,7 +104,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 9px;
   padding-inline: 5px;
   line-height: 1.1;
   font-size: .875rem;
