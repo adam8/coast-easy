@@ -87,7 +87,10 @@
 .trip-date-short span + span { font-size: .875rem; font-weight: 750; }
 .trip-date-full {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline-start: 0;
+  /* The button clips the date at its final width as it expands. */
+  inline-size: calc(var(--date-preview-width) + var(--date-expansion) - 2px);
   display: flex;
   align-items: center;
   justify-content: center;
