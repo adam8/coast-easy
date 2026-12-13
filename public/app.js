@@ -15,6 +15,7 @@ const fleetPanel = byId('fleet-panel');
 const appDrawer = byId('app-drawer');
 const menuToggle = byId('menu-toggle');
 const drawerClose = byId('drawer-close');
+const drawerDetailClose = byId('drawer-detail-close');
 const drawerBack = byId('drawer-back');
 const drawerMenu = byId('drawer-menu');
 const drawerDetail = byId('drawer-detail');
@@ -1338,14 +1339,17 @@ function showDrawerView(entry) {
 
 function syncDrawerLayout() {
   returnDrawerDrag();
+  const directEntry = drawerMenu.hidden ? drawerEntry : undefined;
   if (compactLayout.matches) {
     drawerPanel.append(...compactDrawerEntries.map(({ content }) => content));
-    showDrawerView();
+    showDrawerView(directEntry);
     menuToggle.before(mapViewActions);
     planner.append(mapMessage);
   } else {
-    showDrawerView();
-    for (const entry of compactDrawerEntries) restoreDrawerEntry(entry);
+    showDrawerView(directEntry);
+    for (const entry of compactDrawerEntries) {
+      if (entry !== directEntry) restoreDrawerEntry(entry);
+    }
     mapToolbar.append(mapViewActions);
     mapSectionHeader.append(sailingSummary);
     mapToolbar.after(mapMessage);
@@ -1360,10 +1364,11 @@ function syncDrawerLayout() {
 function openDrawer(trigger, entry) {
   if (appDrawer.open) return;
   drawerTrigger = trigger;
+  drawerMenu.hidden = Boolean(entry);
   showDrawerView(entry);
   appDrawer.showModal();
-  menuToggle.setAttribute('aria-expanded', 'true');
-  (entry ? drawerBack : drawerClose).focus({ preventScroll: true });
+  menuToggle.setAttribute('aria-expanded', String(!entry));
+  (entry ? drawerDetailClose : drawerClose).focus({ preventScroll: true });
 }
 
 menuToggle.addEventListener('click', () => openDrawer(menuToggle));
@@ -1391,7 +1396,7 @@ function backToDrawerMenu() {
 }
 drawerBack.addEventListener('click', () => closeDrawerLayer(drawerDetail));
 drawerClose.addEventListener('click', () => closeDrawer());
-byId('drawer-detail-close').addEventListener('click', () => closeDrawer());
+drawerDetailClose.addEventListener('click', () => closeDrawer());
 appDrawer.addEventListener('touchstart', (event) => {
   if (event.touches.length !== 1) {
     returnDrawerDrag();
@@ -1404,7 +1409,7 @@ appDrawer.addEventListener('touchstart', (event) => {
     target.closest('input, select, textarea, [contenteditable]')) return;
   const table = target.closest('.trip-table-wrap');
   if (table?.scrollLeft > 1) return;
-  const layer = drawerDetail.contains(target) ? drawerDetail : appDrawer;
+  const layer = !drawerMenu.hidden && drawerDetail.contains(target) ? drawerDetail : appDrawer;
   drawerDrag = {
     layer, identifier, clientX, clientY, active: false,
     samples: [{ x: clientX, time: event.timeStamp }],
@@ -1460,7 +1465,7 @@ appDrawer.addEventListener('click', (event) => {
 });
 appDrawer.addEventListener('cancel', (event) => {
   event.preventDefault();
-  closeDrawerLayer(drawerEntry ? drawerDetail : appDrawer);
+  closeDrawerLayer(drawerEntry && !drawerMenu.hidden ? drawerDetail : appDrawer);
 });
 appDrawer.addEventListener('close', () => {
   for (const animation of [...appDrawer.getAnimations(), ...drawerDetail.getAnimations()]) animation.cancel();
@@ -1469,6 +1474,7 @@ appDrawer.addEventListener('close', () => {
   appDrawer.style.removeProperty('transform');
   drawerDetail.style.removeProperty('transform');
   menuToggle.setAttribute('aria-expanded', 'false');
+  drawerMenu.hidden = false;
   showDrawerView();
   (drawerTrigger?.getClientRects().length ? drawerTrigger : menuToggle).focus({ preventScroll: true });
   drawerTrigger = undefined;

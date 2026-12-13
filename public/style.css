@@ -109,6 +109,8 @@ svg { width: 19px; height: 19px; vertical-align: middle; }
   background: var(--paper);
   box-shadow: -3px 0 12px #142c4814;
 }
+.app-drawer:has(> .drawer-menu[hidden]) :is(.drawer-menu-header, .drawer-back) { display: none; }
+.app-drawer:has(> .drawer-menu[hidden]) .drawer-detail { inset-inline-start: 0; border-inline-start: 0; box-shadow: none; }
 .drawer-menu > button[aria-expanded="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .drawer-menu > button:focus-visible { outline-offset: -3px; }
 .menu-toggle:hover { background: var(--accent-soft); }
