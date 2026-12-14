@@ -415,7 +415,8 @@ function renderFullNeighborDate(button) {
   const date = button.dataset.date;
   if (button.dataset.expandedDate === date) return;
   const stamp = midnight(date);
-  button.querySelector('.trip-date-full .trip-date-weekday').textContent = weekdayName(stamp) + ', ' + shortDate(stamp);
+  button.querySelector('.trip-date-weekday').textContent = weekdayName(stamp);
+  button.querySelector('.trip-date-value').textContent = shortDate(stamp);
   renderMiniCalendar(button.querySelector('.trip-date-full .trip-mini-calendar'), date);
   button.dataset.expandedDate = date;
 }
@@ -461,7 +462,8 @@ function renderDate(card, date, start) {
   const dateWeekday = card.nodes['trip-date-weekday'];
   const miniCalendar = card.nodes['trip-mini-calendar'];
   const weekday = start === null ? '' : weekdayName(start);
-  dateWeekday.textContent = weekday ? weekday + ', ' + shortDate(start) : 'Choose a day';
+  dateWeekday.textContent = weekday || 'Choose a day';
+  card.nodes['trip-date-value'].textContent = start === null ? '' : shortDate(start);
   renderShortDate(card.dateInput.closest('label'), date, weekday);
   if (!miniCalendar) return;
   miniCalendar.hidden = start === null;

@@ -64,18 +64,21 @@
                 </div>
                 <div class="trip-date-row">
                   <div class="trip-date-strip" role="group" aria-label="Sailing dates" aria-keyshortcuts="ArrowLeft ArrowRight" tabindex="0">
-                    <div class="trip-date-slot"><button class="trip-date-neighbor" type="button" data-step="-1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button></div>
+                    <div class="trip-date-slot"><button class="trip-date-neighbor" type="button" data-step="-1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-text"><span class="trip-date-weekday"></span><span class="trip-date-value"></span></span><span class="trip-mini-calendar"></span></span></button></div>
                     <div class="trip-date-slot">
                       <label class="trip-date-field" for="trip-date">
                         <span class="trip-date-short" aria-hidden="true"><span></span><span></span></span>
                         <span class="trip-date-full">
-                          <span class="trip-date-weekday" id="trip-date-weekday"></span>
+                          <span class="trip-date-text">
+                            <span class="trip-date-weekday" id="trip-date-weekday"></span>
+                            <span class="trip-date-value" id="trip-date-value" aria-hidden="true"></span>
+                          </span>
                           <span id="trip-mini-calendar" class="trip-mini-calendar" aria-hidden="true" hidden></span>
                         </span>
                         <input class="trip-date-input" id="trip-date" type="date" aria-label="Sailing date" aria-describedby="trip-date-weekday" required>
                       </label>
                     </div>
-                    <div class="trip-date-slot"><button class="trip-date-neighbor" type="button" data-step="1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-weekday"></span><span class="trip-mini-calendar"></span></span></button></div>
+                    <div class="trip-date-slot"><button class="trip-date-neighbor" type="button" data-step="1" tabindex="-1" hidden><span class="trip-date-short"><span></span><span></span></span><span class="trip-date-full" aria-hidden="true"><span class="trip-date-text"><span class="trip-date-weekday"></span><span class="trip-date-value"></span></span><span class="trip-mini-calendar"></span></span></button></div>
                   </div>
                 </div>
               </div>
