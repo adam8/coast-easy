@@ -12,7 +12,7 @@ const conditionsLink = byId('trip-conditions-link');
 const conditionsIndex = conditionsLink.href;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const dateBrowseDays = 7;
-const datePreviewCount = 3;
+const datePreviewCount = 4;
 const storageKey = 'coast-easy:sailing-reports:v1';
 const portLabels = {
   BKY: 'Buckley Bay (Vancouver Island)',
@@ -178,7 +178,7 @@ function createRouteCard(element) {
   };
   for (const direction of [-1, 1]) {
     let edge = card.dateStrip.querySelector(`[data-step="${direction}"]`).parentElement;
-    // Keep three dates beyond the last forward snap point ready to slide in.
+    // Keep four dates beyond the last forward snap point ready to slide in.
     const days = direction < 0 ? dateBrowseDays : dateBrowseDays + datePreviewCount;
     for (let distance = 2; distance <= days; distance++) {
       const slot = edge.cloneNode(true);

@@ -24,9 +24,9 @@
 .trip-date-strip {
   --date-inset: 8px;
   --date-gap: 5px;
-  --date-preview-width: clamp(30px, 11cqi, 44px);
+  --date-preview-width: clamp(25px, 9.5cqi, 44px);
   --date-right-fade: var(--date-inset);
-  --date-expansion: max(0px, calc(100cqi - 2 * var(--date-inset) - 4 * var(--date-preview-width) - 3 * var(--date-gap)));
+  --date-expansion: max(126px - var(--date-preview-width), 100cqi - 2 * var(--date-inset) - 5 * var(--date-preview-width) - 4 * var(--date-gap));
   display: flex;
   gap: var(--date-gap);
   padding: 2px var(--date-inset);
@@ -37,7 +37,7 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.trip-date-strip:has([data-step="4"]:not([hidden])) {
+.trip-date-strip:has([data-step="5"]:not([hidden])) {
   --date-right-fade: calc(var(--date-inset) + var(--date-preview-width) * .65);
 }
 .trip-date-slot { position: relative; flex: 0 0 var(--date-preview-width); min-height: 44px; scroll-snap-align: start; pointer-events: none; }
